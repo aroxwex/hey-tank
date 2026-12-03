@@ -30,7 +30,7 @@ from pathlib import Path
 
 import numpy as np
 
-VERSION = "2.2"
+VERSION = "2.3"
 SR = 16000
 OUT_SR = 24000
 
@@ -86,6 +86,7 @@ DEFAULT_CONFIG = {
     "use_memory": True,
     "google_search": True,
     "advanced_settings": False,
+    "accent": "cyan",
     "sidebar_collapsed": False,
     "close_to_tray": True,
     "hotkey_combo": "ctrl+alt+t",
@@ -314,6 +315,7 @@ SOUNDS = {
     "double": lambda: np.concatenate([_sine(660, 0.07), _gap(0.03), _sine(880, 0.09)]),
     "bell": lambda: _sine(1318, 0.4, decay=9) + 0.5 * _sine(1976, 0.4, decay=12),
     "tick": lambda: _sine(1500, 0.03, fo=0.02),
+    "alarm": lambda: np.concatenate([_sine(1318, 0.35, decay=7) + 0.5 * _sine(1976, 0.35, decay=9), _gap(0.12)] * 3),
     "ok": lambda: np.concatenate([_sine(700, 0.06), _sine(1000, 0.09)]),
     "fail": lambda: _sine(300, 0.18, fo=0.08),
 }
@@ -583,6 +585,52 @@ def t_web_search(core, a):
     return {"ok": True, "opened": url}
 
 
+_links = {"t": 0.0, "v": []}
+
+
+def start_menu_links():
+    if _links["v"] and time.time() - _links["t"] < 60:
+        return _links["v"]
+    items = []
+    for base in (Path(os.environ.get("ProgramData", "C:\\ProgramData")) / "Microsoft" / "Windows" / "Start Menu" / "Programs",
+                 Path(os.environ.get("APPDATA", "")) / "Microsoft" / "Windows" / "Start Menu" / "Programs"):
+        try:
+            if base.is_dir():
+                for p in base.rglob("*.lnk"):
+                    items.append({"name": p.stem, "path": str(p)})
+        except Exception:
+            pass
+    _links["t"], _links["v"] = time.time(), items
+    return items
+
+
+def apps_snapshot(timeout=6.0):
+    if _apps is not None:
+        return _apps
+    t = threading.Thread(target=get_apps, daemon=True)
+    t.start()
+    t.join(timeout)
+    return _apps or []
+
+
+def pick_match(n, entries):
+    names = [norm(e["name"]) for e in entries]
+    exact = [i for i, x in enumerate(names) if x == n]
+    if exact:
+        return entries[exact[0]], []
+    cont = [i for i, x in enumerate(names) if (len(n) >= 3 and n in x) or (len(x) >= 4 and x in n)]
+    if cont:
+        cont.sort(key=lambda i: len(names[i]))
+        return entries[cont[0]], []
+    close = difflib.get_close_matches(n, names, n=3, cutoff=0.7)
+    return None, [entries[names.index(c)]["name"] for c in close]
+
+
+def ambiguous(cands, what):
+    return {"ok": False, "status": "ambiguous", "adaylar": cands,
+            "message": f"'{what}' ile tam eşleşen bir şey yok. Olası seçenekler: {', '.join(cands)}. Kullanıcıya hangisini istediğini sor."}
+
+
 def t_open_app(core, a):
     name = (a.get("name") or "").strip()
     n = norm(name)
@@ -593,22 +641,22 @@ def t_open_app(core, a):
             os.startfile(v)
             core.log(f"Uygulama açıldı: {v}")
             return {"ok": True, "opened": k}
-    apps = get_apps()
-    names = [norm(x["name"]) for x in apps]
-    pick = None
-    contains = [i for i, x in enumerate(names) if n in x or x in n]
-    if contains:
-        pick = min(contains, key=lambda i: len(names[i]))
-    else:
-        m = difflib.get_close_matches(n, names, n=1, cutoff=0.6)
-        if m:
-            pick = names.index(m[0])
-    if pick is None:
-        return {"ok": False, "error": f"'{name}' adlı uygulama bulunamadı."}
-    app = apps[pick]
-    subprocess.Popen(["explorer.exe", "shell:AppsFolder\\" + app["id"]])
-    core.log(f"Uygulama açıldı: {app['name']}")
-    return {"ok": True, "opened": app["name"]}
+    hit, close = pick_match(n, start_menu_links())
+    if hit:
+        os.startfile(hit["path"])
+        core.log(f"Uygulama açıldı: {hit['name']}")
+        return {"ok": True, "opened": hit["name"]}
+    apps = apps_snapshot()
+    app, close2 = pick_match(n, apps)
+    if app:
+        subprocess.Popen(["explorer.exe", "shell:AppsFolder\\" + app["id"]])
+        core.log(f"Uygulama açıldı: {app['name']}")
+        return {"ok": True, "opened": app["name"]}
+    cands = list(dict.fromkeys(close + close2))
+    if cands:
+        return ambiguous(cands, name)
+    return {"ok": False, "error": f"'{name}' adlı uygulama bulunamadı.",
+            "message": f"'{name}' adlı bir uygulama bulunamadı. Kullanıcıya adı tekrar söylemesini ya da oyunsa launch_game denemeni öner."}
 
 
 def t_media_control(core, a):
@@ -751,7 +799,9 @@ def t_list_memory(core, a):
 
 
 def t_add_reminder(core, a):
-    text = (a.get("text") or "Hatırlatma").strip()[:200]
+    text = (a.get("text") or "").strip()[:200]
+    if norm(text) in ("", "hatirlatici", "hatirlatma"):
+        text = "Süre doldu"
     due = None
     try:
         if a.get("minutes") not in (None, ""):
@@ -879,21 +929,95 @@ def vision_models(client):
     return list(dict.fromkeys([n for _, _, n in found] + ["gemini-3.8-flash", "gemini-3.5-flash-lite"]))
 
 
-def t_analyze_screen(core, a):
+def capture_screen_jpeg(max_side=1600, quality=75):
     from PIL import ImageGrab
-    from google.genai import types
+    try:
+        ctypes.windll.user32.SetProcessDPIAware()
+    except Exception:
+        pass
     img = ImageGrab.grab()
-    img.thumbnail((1600, 1600))
+    img.thumbnail((max_side, max_side))
     buf = io.BytesIO()
-    img.convert("RGB").save(buf, "JPEG", quality=75)
+    img.convert("RGB").save(buf, "JPEG", quality=quality)
+    return buf.getvalue()
+
+
+def foreground_info():
+    u = ctypes.windll.user32
+    u.GetForegroundWindow.restype = ctypes.c_void_p
+    u.GetWindowTextLengthW.argtypes = [ctypes.c_void_p]
+    u.GetWindowTextW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_int]
+    u.GetWindowThreadProcessId.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_ulong)]
+    hwnd = u.GetForegroundWindow()
+    if not hwnd:
+        return {}
+    n = u.GetWindowTextLengthW(hwnd)
+    buf = ctypes.create_unicode_buffer(n + 1)
+    u.GetWindowTextW(hwnd, buf, n + 1)
+    pid = ctypes.c_ulong()
+    u.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    prog = ""
+    try:
+        import psutil
+        prog = psutil.Process(pid.value).name()
+    except Exception:
+        pass
+    return {"baslik": buf.value, "program": prog}
+
+
+def visible_windows(limit=12):
+    u = ctypes.windll.user32
+    VP = ctypes.c_void_p
+    u.IsWindowVisible.argtypes = [VP]
+    u.GetWindowTextLengthW.argtypes = [VP]
+    u.GetWindowTextW.argtypes = [VP, ctypes.c_wchar_p, ctypes.c_int]
+    titles = []
+    proc = ctypes.WINFUNCTYPE(ctypes.c_bool, VP, VP)
+
+    def cb(hwnd, lp):
+        if u.IsWindowVisible(hwnd):
+            n = u.GetWindowTextLengthW(hwnd)
+            if n:
+                buf = ctypes.create_unicode_buffer(n + 1)
+                u.GetWindowTextW(hwnd, buf, n + 1)
+                t = buf.value.strip()
+                if t and t not in ("Program Manager", "Hey Tank") and t not in titles:
+                    titles.append(t)
+        return True
+
+    u.EnumWindows(proc(cb), 0)
+    return titles[:limit]
+
+
+def t_active_window(core, a):
+    return {"ok": True, "aktif_pencere": foreground_info(), "acik_pencereler": visible_windows()}
+
+
+def t_watch_screen(core, a):
+    on = bool(a.get("enabled", True))
+    core.watch_pref = on
+    core.live.watching = on
+    return {"ok": True, "message": "Ekran izleme açıldı; artık ekranı canlı görüyorsun." if on else "Ekran izleme kapatıldı."}
+
+
+def t_analyze_screen(core, a):
+    from google.genai import types
+    jpeg = capture_screen_jpeg()
+    fg = foreground_info()
+    wins = visible_windows()
+    ctx = ""
+    if fg:
+        ctx += f"Aktif pencere: {fg.get('baslik', '')} ({fg.get('program', '')}). "
+    if wins:
+        ctx += "Açık pencereler: " + "; ".join(wins) + ". "
     client = make_client(core.get_key())
-    q = (a.get("question") or "Ekranda ne var? Kısaca özetle.") + " Türkçe ve kısa cevap ver."
+    q = ctx + (a.get("question") or "Kullanıcı şu an ne yapıyor? Ekranda ne var? Kısaca özetle.") + " Türkçe ve kısa cevap ver."
     last = None
     for m in vision_models(client)[:4]:
         try:
             r = client.models.generate_content(
-                model=m, contents=[types.Part.from_bytes(data=buf.getvalue(), mime_type="image/jpeg"), q])
-            return {"ok": True, "answer": (r.text or "")[:1500], "model": m}
+                model=m, contents=[types.Part.from_bytes(data=jpeg, mime_type="image/jpeg"), q])
+            return {"ok": True, "answer": (r.text or "")[:1500], "aktif_pencere": fg, "model": m}
         except Exception as e:
             last = e
     return {"ok": False, "error": _short(last, 200)}
@@ -1230,26 +1354,20 @@ def t_launch_game(core, a):
     if not n:
         return {"ok": False, "error": "Oyun adı boş."}
     games = scan_games()
-    names = [norm(g["name"]) for g in games]
-    pick = None
-    cont = [i for i, x in enumerate(names) if n in x or x in n]
-    if cont:
-        pick = min(cont, key=lambda i: len(names[i]))
-    else:
-        m = difflib.get_close_matches(n, names, n=1, cutoff=0.6)
-        if m:
-            pick = names.index(m[0])
-    if pick is not None:
-        g = games[pick]
-        os.startfile(g["launch"])
-        core.log(f"Oyun başlatıldı: {g['name']} ({g['kind']})")
-        return {"ok": True, "opened": g["name"], "kaynak": g["kind"]}
+    hit, close = pick_match(n, games)
+    if hit:
+        os.startfile(hit["launch"])
+        core.log(f"Oyun başlatıldı: {hit['name']} ({hit['kind']})")
+        return {"ok": True, "opened": hit["name"], "kaynak": hit["kind"]}
     r = t_open_app(core, {"name": name})
     if r.get("ok"):
         return r
+    cands = list(dict.fromkeys(close + (r.get("adaylar") or [])))
+    if cands:
+        return ambiguous(cands, name)
     return {"ok": False, "error": f"'{name}' oyunu Steam/Epic kütüphanesinde ve Başlat menüsünde bulunamadı.",
             "kutuphanede": [g["name"] for g in games[:15]],
-            "note": "Oyun başka bir yerdeyse find_files ile exe'sini bulup open_path ile aç."}
+            "message": "Oyun bulunamadı. Kullanıcıya oyunun tam adını sor ya da find_files ile exe'sini bulup open_path ile aç."}
 
 
 TOOL_GROUPS = {"open_url": "Web & Uygulama", "web_search": "Web & Uygulama", "open_app": "Web & Uygulama",
@@ -1258,7 +1376,8 @@ TOOL_GROUPS = {"open_url": "Web & Uygulama", "web_search": "Web & Uygulama", "op
                "open_path": "Dosya & Oyun", "media_control": "Medya & Ses", "play_media": "Medya & Ses",
                "spotify_search": "Medya & Ses", "set_volume": "Medya & Ses", "set_app_volume": "Medya & Ses",
                "list_audio_apps": "Medya & Ses", "system_info": "Sistem & Bilgi",
-               "get_weather": "Sistem & Bilgi", "analyze_screen": "Sistem & Bilgi", "get_datetime": "Sistem & Bilgi",
+               "get_weather": "Sistem & Bilgi", "analyze_screen": "Sistem & Bilgi", "watch_screen": "Sistem & Bilgi",
+               "get_active_window": "Sistem & Bilgi", "get_datetime": "Sistem & Bilgi",
                "lock_computer": "Sistem & Bilgi", "take_screenshot": "Sistem & Bilgi", "show_desktop": "Sistem & Bilgi",
                "save_memory": "Hafıza & Hatırlatıcı", "delete_memory": "Hafıza & Hatırlatıcı",
                "list_memory": "Hafıza & Hatırlatıcı", "add_reminder": "Hafıza & Hatırlatıcı",
@@ -1337,8 +1456,13 @@ TOOL_DEFS = [
          params={"query": _p("STRING", "Şarkı, sanatçı veya video adı"),
                  "provider": _p("STRING", "youtube veya spotify", ["youtube", "spotify"])}, req=["query"]),
     dict(name="analyze_screen", label="Ekranı analiz et", danger=False, fn=t_analyze_screen,
-         desc="Ekran görüntüsü alıp Gemini ile inceler ('ekranda ne var', 'bu hatayı oku'). Görüntü yalnızca bu araç çağrılınca Google'a gider.",
+         desc="Ekran görüntüsünü ve aktif pencereyi inceler: kullanıcının o an ne yaptığını, ekranda ne olduğunu, bir hatayı okumayı anlatır. Görüntü yalnızca bu araç çağrılınca gönderilir.",
          params={"question": _p("STRING", "Ekran hakkında sorulacak soru")}, req=[]),
+    dict(name="watch_screen", label="Ekranı canlı izle", danger=False, fn=t_watch_screen,
+         desc="Ekran izlemeyi açar ya da kapatır. Açıkken ekranı birkaç saniyede bir canlı görürsün ve kullanıcının ne yaptığını sürekli takip edebilirsin. Oturum bitince kendiliğinden kapanır.",
+         params={"enabled": _p("BOOLEAN", "true: izlemeyi aç, false: kapat")}, req=["enabled"]),
+    dict(name="get_active_window", label="Aktif pencere", danger=False, fn=t_active_window,
+         desc="Şu an açık olan pencereleri ve öndeki pencerenin başlığını/programını hızlıca verir (ekran görüntüsü almaz).", params={}, req=[]),
     dict(name="launch_game", label="Oyun başlat", danger=False, fn=t_launch_game,
          desc="Adıyla oyun başlatır: Steam ve Epic kütüphanelerini ve Başlat menüsünü tarar.",
          params={"name": _p("STRING", "Oyunun adı")}, req=["name"]),
@@ -1420,6 +1544,7 @@ def run_tool(core, name, args):
                 core.log(f"Onaylanmadı: {name}")
                 return finish_result({"ok": False, "error": "Kullanıcı onaylamadı."})
         res = finish_result(t["fn"](core, args))
+        core.add_event(t["label"], res.get("ok"), res.get("message"))
         core.log(f"Araç: {name} {json.dumps(args, ensure_ascii=False)[:120]}")
         core.fb("ok" if res.get("ok") else "fail")
         return res
@@ -1476,8 +1601,10 @@ def system_prompt(core, manual=False):
         if core.memory:
             items = "; ".join(f"{m['key']}: {m['value']}" for m in core.memory[-40:])
             mem = f"Kullanıcı hakkında hatırladıkların: {items[:1800]}. "
-        mem_rule = ("Kullanıcı kalıcı bir bilgi söylerse (adı, tercihleri, projeleri, alışkanlıkları) save_memory ile "
-                    "sessizce kaydet; bilgi yanlış ya da eskiyse delete_memory ile sil. ")
+        mem_rule = ("Hafıza yalnızca save_memory, delete_memory ve list_memory araçlarıyla çalışır; sohbet bağlamına "
+                    "'hafıza' deme. Kullanıcı kalıcı bir bilgi söylediği an (adı, tercihleri, projeleri, alışkanlıkları) "
+                    "save_memory çağır; bilgi yanlış ya da eskiyse delete_memory ile sil. 'Kaydettim', 'sildim', 'kurdum' "
+                    "gibi cümleleri yalnızca ilgili aracın sonucu 'ok' dönünce söyle. ")
     custom = (cfg.get("custom_instructions") or "").strip()
     custom = f"Kullanıcının ek talimatları: {custom[:1200]}. " if custom else ""
     return ("Sen Tank'sın: kullanıcının Windows bilgisayarını yöneten ve aynı zamanda onunla sohbet edebilen zeki, "
@@ -1488,13 +1615,17 @@ def system_prompt(core, manual=False):
             "sonucu bildir. Aracı çağırmadan 'yaptım' deme, aracın sonucundaki 'message' alanına göre dürüstçe bildir. "
             "Bir araç sonuç vermez ya da hata dönerse aynı aracı parametreleri değiştirip tekrar tekrar deneme; durumu "
             "kullanıcıya söyle. Konuşmadan art arda ikiden fazla araç çağırma. "
+            "Kullanıcı ekranını ya da o an ne yaptığını sorarsa analyze_screen aracını kullan; ekran izleme açıksa "
+            "(watch_screen) doğrudan gördüklerine göre cevap ver. "
             + gate +
             "Asla 'yetkim yok' deme. Doğrudan aracın yoksa önce araçları birleştirmeyi dene: uygulama içi işlerde "
             "focus_window + press_keys ile uygulamanın bilinen klavye kısayolunu kullan (Discord mikrofon gibi işlerde "
             "kayıtlı bir kısayol varsa onu çalıştır). Yine olmuyorsa ne yapamadığını ve kullanıcının ne yapabileceğini "
             "(örn. Discord'da Tuş Atamaları'ndan mikrofon tuşu atamak) tek cümleyle söyle. "
             "Silme, kapatma gibi riskli işlerde önce sözlü onay iste. Anlamazsan kısaca tekrar iste. "
-            + ("Kullanıcı sohbeti bitirince (teşekkürler, tamam, kapat gibi) end_conversation aracını çağır. " if mode != "continuous" else "")
+            + ("end_conversation aracını yalnızca kullanıcı açıkça vedalaşınca (hoşça kal, görüşürüz, bu kadar, kapat) çağır, "
+               "önce kısa bir veda et. 'Tamam' ya da 'teşekkürler' sonrası sohbeti kapatma; kısa karşılık ver. "
+               "Her cevabın sonunda 'başka bir isteğin var mı' diye sorma. " if mode != "continuous" else "")
             + mem_rule + mem + custom +
             f"Kayıtlı kısayollar: {sc}. Şu an: {now}.")
 
@@ -1603,6 +1734,9 @@ class Core:
         rem = load_json(REMINDERS_PATH, [])
         self.reminders = [r for r in rem if isinstance(r, dict) and "due" in r] if isinstance(rem, list) else []
         self.games_cache = []
+        self.stats = {"cpu": 0, "ram": 0}
+        self.events = deque(maxlen=10)
+        self.watch_pref = False
         self.lock = threading.Lock()
         self.logs = deque(maxlen=400)
         self.seq = 0
@@ -1656,7 +1790,24 @@ class Core:
     def save_reminders(self):
         save_json(REMINDERS_PATH, self.reminders)
 
+    def add_event(self, label, ok, msg=""):
+        self.events.append({"t": f"{datetime.datetime.now():%H:%M:%S}", "label": label, "ok": bool(ok), "msg": (msg or "")[:90]})
+
+    def _stats_loop(self):
+        try:
+            import psutil
+        except Exception:
+            return
+        psutil.cpu_percent(interval=None)
+        while not self.engine.stop.is_set():
+            time.sleep(2)
+            try:
+                self.stats = {"cpu": round(psutil.cpu_percent(interval=None)), "ram": round(psutil.virtual_memory().percent)}
+            except Exception:
+                pass
+
     def start_background(self):
+        threading.Thread(target=self._stats_loop, daemon=True).start()
         threading.Thread(target=self._reminder_loop, daemon=True).start()
         threading.Thread(target=self._warm_caches, daemon=True).start()
 
@@ -1680,11 +1831,12 @@ class Core:
                     changed = True
                     if now - r["due"] < 6 * 3600:
                         self.log(f"Hatırlatıcı: {r['text']}")
-                        play_sound("bell", self.cfg.get("beep_volume", 60))
+                        play_sound("alarm", 100)
                         self.set_chat("model", "⏰ " + r["text"])
                         self.close_chat()
                         if self.notify:
                             self.notify("Hey Tank", r["text"])
+                        self.engine.announce(r["text"])
             if changed:
                 self.reminders = [r for r in self.reminders if not r.get("done")][-100:] or []
                 self.save_reminders()
@@ -1800,6 +1952,7 @@ class Engine(threading.Thread):
         self.next_try = 0.0
         self.fail = 0
         self.hotkey_ok = None
+        self.announce_q = []
 
     def _hotkey_loop(self):
         try:
@@ -1854,16 +2007,25 @@ class Engine(threading.Thread):
             except queue.Empty:
                 break
 
-    def start_live(self, aq, rec, noise, preroll=None, manual=False):
+    def announce(self, text):
+        generic = norm(text) in ("", "sure doldu")
+        msg = ("Bir hatırlatıcının süresi doldu. Kullanıcıya bunu kısaca söyle." if generic else
+               f"Hatırlatıcı zamanı geldi. Kullanıcıya şunu kısa ve net bir cümleyle hatırlat: {text}")
+        if self.core.live.active:
+            self.core.live.inject_text(msg)
+        else:
+            self.announce_q.append(msg)
+
+    def start_live(self, aq, rec, noise, preroll=None, manual=False, announce=None):
         core = self.core
         thr = float(min(2500.0, max(300.0, np.median(noise) * 2.5))) if len(noise) else 300.0
         if rec is not None:
             rec.Reset()
-        if core.cfg.get("beep_sound", "rising") != "none" and core.cfg.get("listen_mode") != "continuous":
+        if core.cfg.get("beep_sound", "rising") != "none" and core.cfg.get("listen_mode") != "continuous" and not announce:
             threading.Thread(target=play_sound, args=(core.cfg.get("beep_sound", "rising"),
                              core.cfg.get("beep_volume", 60)), daemon=True).start()
         try:
-            core.live.run(aq, thr, preroll, manual)
+            core.live.run(aq, thr, preroll, manual, announce)
         except Exception as e:
             core.log(f"Oturum hatası: {_short(e)}")
         self.flush(aq)
@@ -1939,6 +2101,11 @@ class Engine(threading.Thread):
                 rms = float(np.sqrt(np.mean(arr ** 2)))
                 core.state["level"] = min(1.0, rms / 3000.0)
 
+                if self.announce_q and not core.live.active:
+                    msg = self.announce_q.pop(0)
+                    self.start_live(aq, rec, noise, None, True, msg)
+                    last, last_data, hits = None, time.time(), 0
+                    continue
                 if self.manual.is_set():
                     self.manual.clear()
                     core.log("Elle başlatıldı (daire / kısayol).")
@@ -2030,6 +2197,14 @@ class Live:
         self.skip_lang = False
         self.skip_vocab = False
         self._tasks = set()
+        self.announce = None
+        self.announce_mode = False
+        self._loop = None
+        self._session_obj = None
+        self.watching = False
+        self.restart_flag = False
+        self.can_restart = True
+        self.last_user_text = 0.0
         self.last_ok = False
         self._ever = False
 
@@ -2046,33 +2221,80 @@ class Live:
             except queue.Empty:
                 break
 
-    def run(self, aq, thr, preroll=None, manual=False):
+    def run(self, aq, thr, preroll=None, manual=False, announce=None):
         core = self.core
         if self.active:
             return
-        self._ever = False
-        self._tasks = set()
-        self.preroll = list(preroll or [])
-        self.manual_start = bool(manual)
-        self.activity = False
-        self.active = True
-        self.end_flag = self.stop_flag = self.speaking = False
-        self.tool_busy = 0
-        self.last_voice = self.last_model = time.time()
-        try:
-            asyncio.run(self._main(aq, thr))
-        except Exception as e:
-            core.log(f"Gemini hatası: {_short(e)}")
-            core.set_state("error", "Gemini hatası - Kayıt sekmesine bak")
-            core.fb("fail")
-            time.sleep(2)
-        finally:
-            self.last_ok = self._ever
-            self.active = False
-            self.speaking = False
-            self._drain()
-            core.state["level_out"] = 0.0
-            core.close_chat()
+        restarts = 0
+        while True:
+            self._ever = False
+            self._tasks = set()
+            self.announce = announce if restarts == 0 else None
+            self.announce_mode = bool(self.announce)
+            self.preroll = list(preroll or []) if restarts == 0 else []
+            self.manual_start = bool(manual) or restarts > 0
+            self.activity = False
+            self.active = True
+            self.restart_flag = False
+            self.can_restart = restarts < 1
+            self.end_flag = self.stop_flag = self.speaking = False
+            self.tool_busy = 0
+            self.watching = core.watch_pref
+            self.last_voice = self.last_model = time.time()
+            self.last_user_text = 0.0
+            try:
+                asyncio.run(self._main(aq, thr))
+            except Exception as e:
+                core.log(f"Gemini hatası: {_short(e)}")
+                core.set_state("error", "Gemini hatası - Kayıt sekmesine bak")
+                core.fb("fail")
+                time.sleep(2)
+            finally:
+                self.last_ok = self._ever
+                self.active = False
+                self.speaking = False
+                self.watching = False
+                self._drain()
+                core.state["level_out"] = 0.0
+                core.close_chat()
+            if self.restart_flag and restarts < 1 and not core.engine.stop.is_set():
+                restarts += 1
+                core.log("Oturum yenileniyor.")
+                continue
+            break
+
+    def inject_text(self, msg):
+        if self._loop and self._session_obj:
+            try:
+                asyncio.run_coroutine_threadsafe(self._session_obj.send_realtime_input(text=msg), self._loop)
+                return
+            except Exception as e:
+                self.core.log(f"Metin gönderilemedi: {_short(e)}")
+        self.core.engine.announce_q.append(msg)
+
+    async def _screen_loop(self, session, types):
+        core = self.core
+        last = None
+        while True:
+            if not self.watching:
+                await asyncio.sleep(0.5)
+                continue
+            try:
+                jpeg = await asyncio.to_thread(capture_screen_jpeg, 1024, 60)
+            except Exception as e:
+                core.log(f"Ekran alınamadı: {_short(e)}")
+                self.watching = False
+                continue
+            h = hash(jpeg)
+            if h != last:
+                last = h
+                try:
+                    await session.send_realtime_input(video=types.Blob(data=jpeg, mime_type="image/jpeg"))
+                except Exception as e:
+                    core.log("Ekran izleme kapatıldı: " + _short(e))
+                    self.watching = False
+                    continue
+            await asyncio.sleep(2.0)
 
     def _config(self, model=""):
         core, cfg = self.core, self.core.cfg
@@ -2231,7 +2453,13 @@ class Live:
             core.log(f"Gemini oturumu açıldı ({model}).")
             core.set_state("listen", "Dinliyorum")
             self._start_player()
+            self._session_obj = session
+            self._loop = asyncio.get_running_loop()
             try:
+                if self.announce:
+                    await session.send_realtime_input(text=self.announce)
+                screen_task = asyncio.create_task(self._screen_loop(session, types))
+                self._tasks.add(screen_task)
                 t_send = asyncio.create_task(self._send(session, aq, thr, types))
                 t_recv = asyncio.create_task(self._recv(session, types))
                 done, pending = await asyncio.wait({t_send, t_recv}, return_when=asyncio.FIRST_COMPLETED)
@@ -2244,15 +2472,17 @@ class Live:
                 for t in list(self._tasks):
                     t.cancel()
                 await asyncio.gather(*list(self._tasks), return_exceptions=True)
+                self._session_obj = None
                 self._stop_player()
         core.log("Oturum kapandı.")
 
     async def _send(self, session, aq, thr, types):
         core, cfg = self.core, self.core.cfg
-        idle = float(cfg.get("idle_sec", 12))
+        idle = float(cfg.get("idle_sec", 20))
         barge = bool(cfg.get("barge_in", False))
         cont = cfg.get("listen_mode") == "continuous"
         vad_ring = deque(maxlen=6)
+        floor = max(40.0, thr / 5.0)
         for d in self.preroll:
             await session.send_realtime_input(audio=types.Blob(data=d, mime_type="audio/pcm;rate=16000"))
         self.preroll = []
@@ -2260,14 +2490,22 @@ class Live:
             if self.stop_flag:
                 core.log("Oturum elle kapatıldı.")
                 return
-            busy = self.speaking or not self.pq.empty() or self.tool_busy > 0
+            now = time.time()
+            if self.speaking and self.pq.empty() and now - self.last_audio > 6:
+                self.speaking = False
+            playing = self.speaking or not self.pq.empty()
+            busy = playing or self.tool_busy > 0
             if self.end_flag and not busy:
                 return
-            now = time.time()
             quiet = now - max(self.last_voice, self.last_model, self.last_audio)
             idle_now = idle if self.activity else min(idle, 8.0)
             if not cont and ((not busy and quiet > idle_now) or quiet > idle + 90):
                 core.log("Konuşma olmadığı için oturum kapandı.")
+                return
+            if (not cont and self.can_restart and self.last_user_text > self.last_model
+                    and now - self.last_user_text > 12 and not busy):
+                self.restart_flag = True
+                core.log("Tank yanıt vermedi; oturum yenileniyor.")
                 return
             try:
                 data = await asyncio.to_thread(aq.get, True, 0.2)
@@ -2277,19 +2515,23 @@ class Live:
             rms = float(np.sqrt(np.mean(a ** 2)))
             core.state["level"] = min(1.0, rms / 3000.0)
             core.state["beat"] = now
-            if busy and not barge:
+            if playing and not barge:
                 continue
-            if rms > thr:
+            speech = rms > max(100.0, floor * 2.2)
+            if speech:
                 self.last_voice = now
                 self.activity = True
-            if cont and rms <= thr and now - self.last_voice > 1.5:
+            elif now - self.last_voice > 1.0:
+                floor = 0.97 * floor + 0.03 * rms
+            if cont and not speech and now - self.last_voice > 1.5:
                 vad_ring.append(data)
                 continue
             if cont and vad_ring:
                 for d in vad_ring:
                     await session.send_realtime_input(audio=types.Blob(data=d, mime_type="audio/pcm;rate=16000"))
                 vad_ring.clear()
-            await session.send_realtime_input(audio=types.Blob(data=data, mime_type="audio/pcm;rate=16000"))
+            out = data if (speech or now - self.last_voice < 0.7) else bytes(len(data))
+            await session.send_realtime_input(audio=types.Blob(data=out, mime_type="audio/pcm;rate=16000"))
 
     async def _recv(self, session, types):
         core, cfg = self.core, self.core.cfg
@@ -2316,12 +2558,19 @@ class Live:
                         ubuf += it.text
                         core.set_chat("user", ubuf.strip())
                         self.last_voice = time.time()
+                        self.last_user_text = time.time()
                     ot = getattr(sc, "output_transcription", None)
                     if ot and ot.text:
                         mbuf += ot.text
                         core.set_chat("model", mbuf.strip())
                         self.last_model = time.time()
                     if getattr(sc, "turn_complete", False):
+                        if ubuf.strip():
+                            core.log("Sen: " + ubuf.strip()[:140])
+                        if mbuf.strip():
+                            core.log("Tank: " + mbuf.strip()[:140])
+                        if self.announce_mode:
+                            self.end_flag = True
                         ubuf = mbuf = ""
                         core.close_chat()
                         if not self.speaking and self.pq.empty():
@@ -2398,7 +2647,7 @@ INT_KEYS = {"beep_volume", "idle_sec"}
 BOOL_KEYS = {"barge_in", "listening", "strict_wake", "hotkey", "feedback_sounds", "onboarded", "use_memory",
              "sidebar_collapsed", "close_to_tray", "log_to_file", "advanced_settings"}
 STR_KEYS = {"live_model", "voice", "wake_lang", "wake_sens", "beep_sound", "wake_mode", "listen_mode", "language",
-            "custom_instructions", "hotkey_combo", "weather_location"}
+            "custom_instructions", "hotkey_combo", "weather_location", "accent"}
 
 
 class Api:
@@ -2449,6 +2698,11 @@ class Api:
         s["chat"] = chat
         s["live"] = c.live.active
         s["has_key"] = bool(c.cfg.get("api_key_enc"))
+        s["stats"] = c.stats
+        s["events"] = list(c.events)[-6:]
+        s["watching"] = c.live.watching and c.live.active
+        s["watch_pref"] = c.watch_pref
+        s["model"] = c.cfg.get("live_model", "")
         s["listening"] = c.cfg.get("listening", True)
         s["mode"] = c.cfg.get("listen_mode", "wake")
         return s
@@ -2456,6 +2710,12 @@ class Api:
     def talk(self):
         self._core.talk()
         return True
+
+    def set_watch(self, on):
+        c = self._core
+        c.watch_pref = bool(on)
+        c.live.watching = bool(on) and c.live.active
+        return c.watch_pref
 
     def confirm_answer(self, cid, ok):
         self._core.answer_confirm(cid, ok)
@@ -2689,6 +2949,8 @@ class Api:
             if key == "listen_mode" and value not in ("wake", "continuous", "tap"):
                 return False
             if key == "language" and value != "auto" and value not in LANGS:
+                return False
+            if key == "accent" and value not in ("cyan", "green", "amber", "violet"):
                 return False
             if key == "hotkey_combo":
                 value = value.strip().lower()

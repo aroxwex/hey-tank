@@ -19,10 +19,11 @@ Sesinle Windows bilgisayarını yöneten Türkçe sesli asistan.
 | "Sesi yüzde 30 yap" | Bilgisayar sesini ayarlar |
 | "Spotify'ın sesini kıs" | Sadece o uygulamanın sesini ayarlar |
 | "Masaüstünde rapor adlı dosyayı bul" | Dosya ve klasör arar, açar |
-| "Ekranda ne yazıyor?" | Ekran görüntüsüne bakıp anlatır |
+| "Ekranda ne yazıyor?" / "Şu an ne yapıyorum?" | Ekranına ve açık pencereye bakıp anlatır |
+| "Ekranımı izle" | Ekranını canlı görür, ne yaptığını takip eder (istediğinde kapanır) |
 | "Hava nasıl?" | Hava durumunu söyler |
 | "RAM ne kadar dolu?" | Sistem bilgisini söyler |
-| "20 dakika sonra bana su içmeyi hatırlat" | Hatırlatıcı kurar |
+| "20 dakika sonra bana su içmeyi hatırlat" | Hatırlatıcı kurar, zamanı gelince alarm çalıp sesli söyler |
 | "Benim adım Ali, bunu hatırla" | Hafızaya kaydeder |
 
 Bunların dışında Kısayollar sayfasından kendi işlerini tanımlayabilirsin: bir oyun, bir program, rastgele açılan siteler ya da bir uygulamanın tuş kısayolu.
@@ -58,7 +59,7 @@ Tank, Google'ın Gemini API'sini kullanır. Bunun için kendi anahtarına ihtiya
 
 Pencereyi kapatınca Tank sistem tepsisinde çalışmaya devam eder. Tamamen kapatmak için sol menüdeki **Çıkış** düğmesini ya da tepsi simgesini kullan.
 
-Ayarlar **Basit** ve **Gelişmiş** olarak ikiye ayrılır. Basit ayarlar yeterlidir.
+Ayarlar **Basit** ve **Gelişmiş** olarak ikiye ayrılır. Basit ayarlar yeterlidir. Vurgu rengini (mavi, yeşil, sarı, mor) Ayarlar'dan seçebilirsin.
 
 Bir şey çalışmıyorsa sol menüdeki **Sistem testi** sayfasını çalıştır. Mikrofon, hoparlör, internet ve model bağlantısını kontrol eder. Sonucu kopyalayıp bir sorun bildirirken ekleyebilirsin.
 
@@ -80,7 +81,7 @@ Bir şey çalışmıyorsa sol menüdeki **Sistem testi** sayfasını çalıştı
 
 - "Hey Tank" dinleyicisi bilgisayarında çevrimdışı çalışır.
 - Konuşma, oturum açıkken Gemini API'ye gönderilir. Kullanım koşulları için Google'ın belgelerine bak: `ai.google.dev/gemini-api/terms`
-- Ekran görüntüsü yalnızca ekranı sorduğunda gönderilir.
+- Ekran görüntüsü yalnızca ekranı sorduğunda ya da ekran izlemeyi açtığında gönderilir. Ekran izleme açıkken ana sayfada belirtilir ve oturum bitince kendiliğinden kapanır.
 - API anahtarı bu bilgisayarda şifrelenerek saklanır.
 - Ayarlar, kısayollar, hafıza ve hatırlatıcılar `data` klasöründedir. Klasörü paylaşırken `data` klasörünü verme.
 
@@ -93,7 +94,7 @@ Yeni sürümü indir, eski HeyTank klasörünün yerine çıkar ama `data` klas�
 Derleme GitHub Actions ile otomatik yapılır: **Actions** sekmesinden **Derleme** iş akışını çalıştır ya da `v*` biçiminde bir etiket gönder:
 
 ```
-git tag v2.2.0
+git tag v2.3.0
 git push --tags
 ```
 

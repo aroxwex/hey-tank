@@ -4,9 +4,12 @@
 <meta charset="utf-8">
 <title>Hey Tank</title>
 <style>
-:root{--bg:#0E0E0E;--side:#121212;--panel:#171717;--line:#222222;--line2:#2A2A2A;--line3:#2C2C2C;--hover:#1F1F1F;--btn:#262626;--txt:#EDEDED;--mut:#8A8A8A;--sec:#C8C8C8;--ink:#111111;--ok:#4ADE80;--off:#3A3A3A;--dbg:#3B2020;--dng:#FF9A9A;--dim:#6A6A6A;--div:#1E1E1E;--knob:#5A5A5A}
+:root{--bg:#04070D;--side:#060B13;--panel:#0A121D;--glass:rgba(9,18,30,.74);--line:#10273A;--line2:#16354D;--line3:#1B405C;--hover:#0D1B2B;--btn:#0F2235;--txt:#E8F3FF;--mut:#6F8BA3;--sec:#AFC6DA;--ink:#04121A;--ac:#22D3EE;--ac2:#7DD3FC;--ok:var(--ac);--off:#17283A;--dbg:#3A1519;--dng:#FF8A8A;--dim:#456078;--div:#0C1B2A;--knob:#3A5670}
+body[data-ac="green"]{--ac:#4ADE80;--ac2:#86EFAC}
+body[data-ac="amber"]{--ac:#FBBF24;--ac2:#FCD34D}
+body[data-ac="violet"]{--ac:#A78BFA;--ac2:#C4B5FD}
 *{box-sizing:border-box}
-html,body{height:100%;margin:0;background:var(--bg);color:var(--txt);font:13px/1.4 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;overflow:hidden;user-select:none}
+html,body{height:100%;margin:0;background:radial-gradient(1200px 700px at 60% 30%,#07121F 0%,var(--bg) 70%);color:var(--txt);font:13px/1.4 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;overflow:hidden;user-select:none}
 code,.mono{font:12px "Cascadia Mono",Consolas,monospace;color:var(--sec)}
 button{font:inherit;color:inherit;cursor:pointer}
 #app{display:flex;height:100%}
@@ -38,8 +41,8 @@ input,select{height:30px}
 textarea{padding:8px 10px;resize:vertical;min-height:70px}
 input:focus,select:focus,textarea:focus{outline:1px solid var(--dim)}
 input.bad{border-color:var(--dng)}
-.pri{height:30px;border:0;border-radius:5px;padding:0 14px;background:var(--txt);color:var(--ink);font-weight:500}
-.bt{border:1px solid var(--line3);background:var(--btn);border-radius:5px;padding:5px 10px;font-size:12px;font-weight:500}
+.pri{height:30px;border:0;border-radius:5px;padding:0 14px;background:var(--ac);color:var(--ink);font-weight:600}
+.bt{white-space:nowrap;border:1px solid var(--line3);background:var(--btn);border-radius:5px;padding:5px 10px;font-size:12px;font-weight:500}
 .bt.d{background:var(--dbg);border-color:var(--dbg);color:var(--dng)}
 .tg{width:28px;height:16px;border-radius:8px;border:0;background:var(--off);padding:2px;display:flex;flex:none}
 .tg.on{background:var(--ok);justify-content:flex-end}
@@ -109,6 +112,29 @@ pre{margin:0;flex:1;overflow:auto;background:var(--panel);border:1px solid var(-
 .pick{display:flex;gap:10px}.card{flex:1;border:1px solid var(--line2);background:var(--panel);border-radius:8px;padding:14px;text-align:left;color:var(--txt)}
 .card.a{border-color:var(--ok)}.card b{display:block;margin-bottom:4px;font-weight:500}.card span{color:var(--mut);font-size:12px;line-height:1.4;display:block}
 .wz .res{min-height:18px;user-select:text}.wz label.ck{display:flex;gap:8px;align-items:flex-start;color:var(--sec);font-size:12px}
+.hud{flex:1;display:grid;grid-template-columns:232px minmax(0,1fr) 250px;gap:18px;min-height:0}
+.hp{display:flex;flex-direction:column;gap:12px;min-height:0;overflow:auto}
+.hud-center{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:0;min-width:0}
+.hc{background:var(--glass);border:1px solid var(--line2);border-radius:6px;padding:12px 14px;position:relative}
+.hc::before,.hc::after{content:"";position:absolute;width:9px;height:9px;border:1px solid var(--ac);opacity:.75}
+.hc::before{top:-1px;left:-1px;border-right:0;border-bottom:0}
+.hc::after{bottom:-1px;right:-1px;border-left:0;border-top:0}
+.cap{font:600 10px "Cascadia Mono",Consolas,monospace;letter-spacing:.18em;color:var(--mut);margin-bottom:9px}
+.m2{height:4px;background:var(--off);border-radius:2px;overflow:hidden;margin:3px 0 9px}
+.m2 i{display:block;height:100%;background:var(--ac);width:0;transition:width .6s}
+.kv{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--sec);padding:3px 0}
+.kv b{font-weight:500;color:var(--txt);text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.clk{font:300 30px "Segoe UI Variable Display","Segoe UI",sans-serif;letter-spacing:.04em;line-height:1.1}
+.orbwrap{position:relative;width:min(470px,56vh);aspect-ratio:1}
+#orb{width:100%;height:100%;cursor:pointer}
+.brk{position:absolute;width:24px;height:24px;border:2px solid var(--ac);opacity:.5;pointer-events:none}
+.brk.tl{top:0;left:0;border-right:0;border-bottom:0}.brk.tr{top:0;right:0;border-left:0;border-bottom:0}
+.brk.bl{bottom:0;left:0;border-right:0;border-top:0}.brk.br{bottom:0;right:0;border-left:0;border-top:0}
+.ev{display:grid;grid-template-columns:62px minmax(0,1fr) 16px;gap:6px;font-size:12px;padding:5px 0;border-bottom:1px solid var(--div);align-items:center}
+.ev b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tip{font-size:12px;color:var(--sec);padding:4px 0;line-height:1.45}
+@media(max-width:1180px){.hud{grid-template-columns:minmax(0,1fr) 240px}.hp.left{display:none}}
+@media(max-width:900px){.hud{grid-template-columns:minmax(0,1fr)}.hp{display:none}}
 ::-webkit-scrollbar{width:8px}::-webkit-scrollbar-thumb{background:var(--knob);border-radius:4px}
 </style>
 </head>
@@ -116,7 +142,7 @@ pre{margin:0;flex:1;overflow:auto;background:var(--panel);border:1px solid var(-
 <div id="app">
 <aside>
  <div class="brand">
-  <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style="flex:none"><rect x=".5" y=".5" width="23" height="23" rx="5.5" fill="#171717" stroke="#3A3A3A"/><rect x="5.6" y="5.8" width="12.8" height="3.3" rx=".8" fill="#EDEDED"/><rect x="10.2" y="5.8" width="3.4" height="12.6" rx=".8" fill="#EDEDED"/><circle cx="17.4" cy="17.2" r="1.8" fill="#4ADE80"/></svg>
+  <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style="flex:none"><rect x=".5" y=".5" width="23" height="23" rx="5.5" fill="#171717" stroke="#3A3A3A"/><rect x="5.6" y="5.8" width="12.8" height="3.3" rx=".8" fill="#EDEDED"/><rect x="10.2" y="5.8" width="3.4" height="12.6" rx=".8" fill="#EDEDED"/><circle cx="17.4" cy="17.2" r="1.8" style="fill:var(--ac)"/></svg>
   <span class="bn">Hey Tank</span>
   <button class="sidebtn" id="sidebtn" title="Menüyü daralt / genişlet" aria-label="Menüyü daralt veya genişlet"><svg class="ico" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
  </div>
@@ -133,16 +159,39 @@ pre{margin:0;flex:1;overflow:auto;background:var(--panel);border:1px solid var(-
 </aside>
 <main>
  <section class="view on" id="v-home">
-  <div class="home">
-   <div id="banner" class="banner" style="display:none">Gemini API anahtarı gerekli, yoksa Tank konuşamaz. <button class="bt" data-wiz="1">Kurulumu aç</button></div>
-   <canvas id="orb" width="440" height="440" aria-label="Konuşmak için dokun"></canvas>
-   <div class="status"><span class="dot" id="dot"></span><span id="status">Başlatılıyor...</span></div>
-   <div class="chat" id="chat"></div>
-   <div class="ctl">
-    <div class="seg" id="modeseg"><button data-mode="wake">Hey Tank</button><button data-mode="continuous">Sürekli</button><button data-mode="tap">Dokun</button></div>
-    <label id="listenrow" style="display:flex;align-items:center;gap:8px">Dinleme<button class="tg on" id="listen" aria-label="Dinlemeyi aç/kapat"><u></u></button></label>
+  <div class="hud">
+   <div class="hp left">
+    <div class="hc"><div class="cap">SİSTEM</div>
+     <div class="clk" id="clk">--:--:--</div><div class="ds" id="dt" style="color:var(--mut);margin-bottom:10px"></div>
+     <div class="kv"><span>İşlemci</span><b id="cpu-v">0%</b></div><div class="m2"><i id="cpu-b"></i></div>
+     <div class="kv"><span>Bellek</span><b id="ram-v">0%</b></div><div class="m2"><i id="ram-b"></i></div></div>
+    <div class="hc"><div class="cap">OTURUM</div>
+     <div class="kv"><span>Model</span><b id="h-model">-</b></div>
+     <div class="kv"><span>Mod</span><b id="h-mode">-</b></div>
+     <div class="kv"><span>Ses</span><b id="h-live">Beklemede</b></div></div>
+    <div class="hc"><div class="cap">EKRAN</div>
+     <div class="kv"><span>Canlı izleme</span><button class="tg" id="watchbtn" aria-label="Ekranı canlı izle"><u></u></button></div>
+     <div class="ds" id="h-watch" style="color:var(--mut)">Kapalı. Açınca Tank ekranını canlı görür.</div></div>
    </div>
-   <div class="ds" id="modehint" style="color:var(--mut)"></div>
+   <div class="hud-center">
+    <div id="banner" class="banner" style="display:none">Gemini API anahtarı gerekli, yoksa Tank konuşamaz. <button class="bt" data-wiz="1">Kurulumu aç</button></div>
+    <div class="orbwrap"><canvas id="orb" width="520" height="520" aria-label="Konuşmak için dokun"></canvas><i class="brk tl"></i><i class="brk tr"></i><i class="brk bl"></i><i class="brk br"></i></div>
+    <div class="status"><span class="dot" id="dot"></span><span id="status">Başlatılıyor...</span></div>
+    <div class="chat" id="chat"></div>
+    <div class="ctl">
+     <div class="seg" id="modeseg"><button data-mode="wake">Hey Tank</button><button data-mode="continuous">Sürekli</button><button data-mode="tap">Dokun</button></div>
+     <label id="listenrow" style="display:flex;align-items:center;gap:8px">Dinleme<button class="tg on" id="listen" aria-label="Dinlemeyi aç/kapat"><u></u></button></label>
+    </div>
+    <div class="ds" id="modehint" style="color:var(--mut)"></div>
+   </div>
+   <div class="hp right">
+    <div class="hc"><div class="cap">SON İŞLEMLER</div><div id="evlist"></div></div>
+    <div class="hc"><div class="cap">DENE</div>
+     <div class="tip">“Hey Tank, YouTube'da sakin bir müzik aç”</div>
+     <div class="tip">“Ekranda ne yazıyor?”</div>
+     <div class="tip">“Spotify'ın sesini kıs”</div>
+     <div class="tip">“20 dakika sonra beni uyar”</div></div>
+   </div>
   </div>
  </section>
 
@@ -200,41 +249,76 @@ let view="home", stab="gemini", sel=null, seq=0, pol={state:"loading"}, chatKey=
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const api=()=>window.pywebview.api;
-const COL={wait:"#8A8A8A",connecting:"#C8C8C8",listen:"#4ADE80",think:"#EDEDED",speak:"#4ADE80",pause:"#6A6A6A",loading:"#8A8A8A",error:"#FF9A9A"};
+let AC1="#22D3EE",AC2="#7DD3FC";
+const ACC={cyan:["#22D3EE","#7DD3FC"],green:["#4ADE80","#86EFAC"],amber:["#FBBF24","#FCD34D"],violet:["#A78BFA","#C4B5FD"]};
+const STATE_LABEL={wait:"HAZIR",connecting:"BAĞLANIYOR",listen:"DİNLİYOR",think:"DÜŞÜNÜYOR",speak:"KONUŞUYOR",pause:"DURAKLATILDI",loading:"YÜKLENİYOR",error:"HATA"};
+function stateColor(m){return {wait:AC1,connecting:AC2,listen:AC1,think:"#FBBF24",speak:AC2,pause:"#456078",loading:"#6F8BA3",error:"#FF8A8A"}[m]||AC1}
+function applyAccent(){const a=ACC[S.cfg.accent]?S.cfg.accent:"cyan";document.body.dataset.ac=a;AC1=ACC[a][0];AC2=ACC[a][1]}
+let evKey="";
+function startClock(){const f=()=>{const d=new Date();$("clk").textContent=d.toLocaleTimeString("tr-TR");$("dt").textContent=d.toLocaleDateString("tr-TR",{weekday:"long",day:"numeric",month:"long"})};f();setInterval(f,1000)}
 const MODES={wake:"Hey Tank",continuous:"Sürekli",tap:"Dokun"};
 async function setCfg(k,v){S.cfg[k]=v;return await api().set_config(k,v)}
 
-const cv=$("orb"), cx=cv.getContext("2d"), SZ=440, DPR=Math.min(2,window.devicePixelRatio||1);
+const cv=$("orb"), cx=cv.getContext("2d"), SZ=520, DPR=Math.min(2,window.devicePixelRatio||1);
 cv.width=SZ*DPR; cv.height=SZ*DPR; cx.scale(DPR,DPR);
-let T=0, lastT=performance.now(), rot=0, lvl=0;
+let T=0, lastT=performance.now(), rot=0, sweep=0, lvl=0, boot=0, pulses=[], lastPulse=0;
 const rgba=(h,a)=>{const n=parseInt(h.slice(1),16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`};
+const ease=t=>1-Math.pow(1-t,3);
+function ring(r,col,a,w,dash,off){cx.beginPath();cx.arc(0,0,r,0,6.2832);cx.strokeStyle=rgba(col,a);cx.lineWidth=w;if(dash){cx.setLineDash(dash);cx.lineDashOffset=off||0}cx.stroke();if(dash)cx.setLineDash([])}
+function arcs(r,w,n,len,col,a,ang){cx.strokeStyle=rgba(col,a);cx.lineWidth=w;for(let j=0;j<n;j++){const a0=ang+j*6.2832/n;cx.beginPath();cx.arc(0,0,r,a0,a0+len);cx.stroke()}}
 function draw(now){
-  const dt=Math.min(.05,(now-lastT)/1000); lastT=now; T+=dt;
-  const m=pol.state||"wait", col=COL[m]||COL.wait;
-  const target=m==="speak"?(pol.level_out||0):m==="listen"?(pol.level||0):m==="think"?.25:0;
+  const dt=Math.min(.05,(now-lastT)/1000); lastT=now; T+=dt; boot=Math.min(1,boot+dt/1.6);
+  const m=pol.state||"wait", col=stateColor(m), b=ease(boot);
+  const target=m==="speak"?(pol.level_out||0):m==="listen"?(pol.level||0):m==="think"?.3:0;
   lvl+=(target-lvl)*Math.min(1,dt*10);
-  rot+=dt*({wait:.15,connecting:1,listen:.4,think:1.6,speak:.6,pause:.05,error:.1,loading:.5}[m]??.15);
-  cx.clearRect(0,0,SZ,SZ); cx.save(); cx.translate(SZ/2,SZ/2); cx.lineCap="round";
-  const g=cx.createRadialGradient(0,0,10,0,0,205); g.addColorStop(0,rgba(col,.10+lvl*.2)); g.addColorStop(1,rgba(col,0));
-  cx.fillStyle=g; cx.beginPath(); cx.arc(0,0,205,0,6.3); cx.fill();
-  cx.strokeStyle="#2A2A2A"; cx.lineWidth=1; cx.beginPath(); cx.arc(0,0,208,0,6.3); cx.stroke();
-  for(let i=0;i<180;i++){const a=i/180*6.2832+rot*.15, big=i%15===0, r2=big?186:193;
-    cx.strokeStyle=big?rgba(col,.75):"#3A3A3A"; cx.lineWidth=big?1.5:1; cx.beginPath();
-    cx.moveTo(Math.cos(a)*200,Math.sin(a)*200); cx.lineTo(Math.cos(a)*r2,Math.sin(a)*r2); cx.stroke();}
-  [[170,3,.9,1],[162,2,.5,-1.3],[154,4,.7,.8]].forEach(([r,w,len,dir],k)=>{
-    cx.strokeStyle=rgba(col,k===0?.75:.4); cx.lineWidth=w;
-    for(let j=0;j<3;j++){const a0=rot*dir*1.2+j*2.094+k; cx.beginPath(); cx.arc(0,0,r,a0,a0+len); cx.stroke();}});
-  cx.setLineDash([2,7]); cx.lineDashOffset=-rot*40; cx.strokeStyle="#5A5A5A"; cx.lineWidth=1; cx.beginPath(); cx.arc(0,0,136,0,6.3); cx.stroke(); cx.setLineDash([]);
-  const N=160, amp=3+lvl*30; cx.beginPath();
-  for(let i=0;i<=N;i++){const a=i/N*6.2832, n=Math.sin(a*5+T*3)*.5+Math.sin(a*9-T*4.1)*.35+Math.sin(a*13+T*2.3)*.25;
-    const rr=100+amp*n*(.4+lvl*1.4)+(m==="wait"?Math.sin(T*1.2)*2:0), x=Math.cos(a)*rr, y=Math.sin(a)*rr; i?cx.lineTo(x,y):cx.moveTo(x,y);}
-  cx.closePath(); cx.shadowColor=col; cx.shadowBlur=10+lvl*14; cx.strokeStyle=col; cx.lineWidth=2; cx.stroke(); cx.shadowBlur=0;
-  cx.strokeStyle="#3A3A3A"; cx.lineWidth=1; cx.beginPath(); cx.arc(0,0,66,0,6.3); cx.stroke();
-  cx.fillStyle="#8A8A8A"; cx.font="600 13px 'Segoe UI Variable Text','Segoe UI',sans-serif"; cx.textAlign="center"; cx.textBaseline="middle";
-  try{cx.letterSpacing="3px"}catch(e){} cx.fillText("HEY TANK",1.5,1); cx.restore();
+  rot+=dt*({wait:.12,connecting:1,listen:.35,think:1.5,speak:.55,pause:.04,error:.1,loading:.5}[m]??.12);
+  sweep+=dt*(m==="think"?3.2:m==="listen"?1.1:.7);
+  cx.clearRect(0,0,SZ,SZ); cx.save(); cx.translate(SZ/2,SZ/2); cx.lineCap="round"; cx.globalAlpha=b;
+  const sc=.82+.18*b; cx.scale(sc,sc);
+  const g=cx.createRadialGradient(0,0,20,0,0,250); g.addColorStop(0,rgba(col,.12+lvl*.22)); g.addColorStop(1,rgba(col,0));
+  cx.fillStyle=g; cx.beginPath(); cx.arc(0,0,250,0,6.2832); cx.fill();
+  [78,118,152,186].forEach((r,i)=>ring(r,col,.07-i*.008,1));
+  ring(236,col,.28,1);
+  for(let i=0;i<180;i++){const a=i/180*6.2832+rot*.1, big=i%15===0, mid=i%5===0, r2=big?220:mid?225:229;
+    cx.strokeStyle=rgba(col,big?.85:mid?.45:.22); cx.lineWidth=big?1.6:1; cx.beginPath();
+    cx.moveTo(Math.cos(a)*236,Math.sin(a)*236); cx.lineTo(Math.cos(a)*r2,Math.sin(a)*r2); cx.stroke();
+    if(big){cx.fillStyle=rgba(col,.5);cx.font="9px 'Cascadia Mono',Consolas,monospace";cx.textAlign="center";cx.textBaseline="middle";cx.fillText(String((i*2)%360).padStart(3,"0"),Math.cos(a)*208,Math.sin(a)*208)}}
+  const mk=rot*1.3; cx.fillStyle=rgba(col,.9); cx.beginPath(); cx.moveTo(Math.cos(mk)*243,Math.sin(mk)*243); cx.lineTo(Math.cos(mk+.025)*252,Math.sin(mk+.025)*252); cx.lineTo(Math.cos(mk-.025)*252,Math.sin(mk-.025)*252); cx.closePath(); cx.fill();
+  arcs(198,3,4,.8,col,.8,rot*1.1); arcs(187,1.5,14,.16,col,.5,-rot*1.7); arcs(172,5,3,1.2,col,.55,rot*.7+1);
+  ring(150,col,.5,1,[2,9],-rot*45);
+  if(cx.createConicGradient){cx.save();cx.beginPath();cx.arc(0,0,180,0,6.2832);cx.clip();const cg=cx.createConicGradient(sweep,0,0);cg.addColorStop(0,rgba(col,0));cg.addColorStop(.07,rgba(col,.13));cg.addColorStop(.071,rgba(col,0));cg.addColorStop(1,rgba(col,0));cx.fillStyle=cg;cx.fillRect(-190,-190,380,380);cx.restore()}
+  if(m==="speak"&&T-lastPulse>.5&&lvl>.12){pulses.push({r:74,a:.5});lastPulse=T}
+  pulses=pulses.filter(p=>p.a>0);pulses.forEach(p=>{p.r+=dt*95;p.a-=dt*.32;ring(p.r,AC2,Math.max(0,p.a),1.5)});
+  if(m==="listen"||m==="speak"){const N=96;cx.strokeStyle=rgba(col,.85);cx.lineWidth=2;for(let i=0;i<N;i++){const a=i/N*6.2832,k=.5+.5*Math.sin(a*7+T*5)*Math.sin(a*3-T*2.2),l=3+lvl*34*k;cx.beginPath();cx.moveTo(Math.cos(a)*92,Math.sin(a)*92);cx.lineTo(Math.cos(a)*(92+l),Math.sin(a)*(92+l));cx.stroke()}}
+  const N=180, amp=2+lvl*26; cx.beginPath();
+  for(let i=0;i<=N;i++){const a=i/N*6.2832,n=Math.sin(a*5+T*3)*.5+Math.sin(a*9-T*4.1)*.35+Math.sin(a*13+T*2.3)*.25,rr=84+amp*n*(.4+lvl*1.3)+(m==="wait"?Math.sin(T*1.2)*1.5:0),x=Math.cos(a)*rr,y=Math.sin(a)*rr;i?cx.lineTo(x,y):cx.moveTo(x,y)}
+  cx.closePath(); cx.shadowColor=col; cx.shadowBlur=12+lvl*16; cx.strokeStyle=col; cx.lineWidth=2; cx.stroke(); cx.shadowBlur=0;
+  if(m==="think"){for(let i=0;i<3;i++){const a=T*2.4+i*2.094;cx.fillStyle=col;cx.shadowColor=col;cx.shadowBlur=10;cx.beginPath();cx.arc(Math.cos(a)*128,Math.sin(a)*128,3.2,0,6.2832);cx.fill();cx.shadowBlur=0}}
+  const cg2=cx.createRadialGradient(0,0,4,0,0,66); cg2.addColorStop(0,rgba(col,.22+lvl*.3)); cg2.addColorStop(1,rgba(col,.03));
+  cx.fillStyle=cg2; cx.beginPath(); cx.arc(0,0,66,0,6.2832); cx.fill(); ring(66,col,.55,1);
+  cx.textAlign="center"; cx.textBaseline="middle"; try{cx.letterSpacing="4px"}catch(e){}
+  cx.fillStyle=rgba("#E8F3FF",.78); cx.font="600 12px 'Segoe UI Variable Text','Segoe UI',sans-serif"; cx.fillText("HEY TANK",2,-8);
+  try{cx.letterSpacing="3px"}catch(e){}
+  cx.fillStyle=col; cx.font="600 10px 'Cascadia Mono',Consolas,monospace"; cx.fillText(STATE_LABEL[m]||"HAZIR",1.5,12);
+  if(pol.watching){cx.fillStyle=rgba("#FBBF24",.75+.25*Math.sin(T*4));cx.font="9px 'Cascadia Mono',Consolas,monospace";cx.fillText("● EKRAN İZLENİYOR",1.5,30)}
+  try{cx.letterSpacing="0px"}catch(e){}
+  cx.restore();
 }
 function loop(now){ if(view==="home"&&!document.hidden)draw(now); else lastT=now; requestAnimationFrame(loop); }
 $("orb").onclick=()=>api().talk();
+function renderEvents(list){
+  const k=JSON.stringify(list); if(k===evKey)return; evKey=k;
+  $("evlist").innerHTML=list.length?[...list].reverse().map(e=>`<div class="ev"><span class="mono">${esc(e.t)}</span><b title="${esc(e.msg)}">${esc(e.label)}</b><i style="color:${e.ok?"var(--ac)":"var(--dng)"};font-style:normal">${e.ok?"✓":"✕"}</i></div>`).join(""):`<div class="ds" style="color:var(--mut)">Henüz işlem yok.</div>`;
+}
+function renderHud(s){
+  const cpu=s.stats?s.stats.cpu:0, ram=s.stats?s.stats.ram:0;
+  $("cpu-v").textContent=cpu+"%"; $("cpu-b").style.width=cpu+"%"; $("ram-v").textContent=ram+"%"; $("ram-b").style.width=ram+"%";
+  $("h-model").textContent=(s.model||"otomatik").replace("gemini-","");
+  $("h-live").textContent=s.live?"Canlı: ses gönderiliyor":"Beklemede";
+  $("watchbtn").classList.toggle("on",!!(s.watch_pref||s.watching));
+  $("h-watch").textContent=s.watching?"Açık: Tank ekranını canlı görüyor.":s.watch_pref?"Hazır: sonraki oturumda izlenecek.":"Kapalı. Açınca Tank ekranını canlı görür.";
+  renderEvents(s.events||[]);
+}
 
 function renderChat(list){
   const k=JSON.stringify(list); if(k===chatKey)return; chatKey=k;
@@ -245,6 +329,7 @@ function renderMode(){
   document.querySelectorAll("#modeseg button").forEach(b=>b.classList.toggle("a",b.dataset.mode===m));
   $("listenrow").style.display=m==="tap"?"none":"flex";
   $("listen").classList.toggle("on",S.cfg.listening!==false);
+  $("h-mode").textContent=MODES[m];
   $("modehint").textContent=m==="wake"?`“Hey Tank” de · daireye dokun · ${combo}`:m==="continuous"?"Sürekli dinliyor: adınla seslen. Duraklatmak için daireye dokun.":`Daireye dokun veya ${combo}.`;
 }
 
@@ -339,9 +424,10 @@ function renderSettings(){
   const rowLang=()=>sr("Dil","Türkçe seçiliyken Tank yalnızca Türkçe anlar ve konuşur.",sl("language",S.langs.map(l=>[l.id,l.name])));
   const rowVoice=()=>sr("Ses",null,sl("voice",S.voices.map(v=>[v,v])));
   const rowMode=()=>sr("Dinleme modu","Hey Tank: sen seslenince dinler. Sürekli: hep açıktır, adını duyunca cevap verir. Dokun: daire ya da kısayolla.",sl("listen_mode",[["wake","“Hey Tank” ile uyan"],["continuous","Sürekli dinle"],["tap","Sadece dokun / kısayol"]]));
+  const rowAccent=()=>sr("Vurgu rengi","Arayüzün ve dairenin rengi.",`<div style="display:flex;gap:9px">${Object.entries(ACC).map(([k,v])=>`<button data-accent="${k}" title="${k}" aria-label="${k}" style="width:22px;height:22px;border-radius:50%;border:2px solid ${S.cfg.accent===k?"var(--txt)":"transparent"};background:${v[0]}"></button>`).join("")}</div>`);
   const rowAuto=()=>sr("Windows ile başlat","Açılışta pencere göstermeden tepsiye iner.",tg("autostart",S.auto));
   let h="";
-  if(!adv)h=rowKey()+rowLang()+rowVoice()+rowMode()+rowAuto();
+  if(!adv)h=rowKey()+rowLang()+rowVoice()+rowMode()+rowAccent()+rowAuto();
   else if(stab==="gemini")h=`<div class="sh">BAĞLANTI</div>`+rowKey()+rowModel()+`<div class="sh">KONUŞMA</div>`+rowLang()+rowVoice();
   else if(stab==="listen")h=`<div class="sh">DİNLEME MODU</div>`+rowMode()+
    sr("Genel kısayol","Uyandırma kelimesi olmadan başlatır / durdurur. Örn. ctrl+alt+t, ctrl+shift+space (en az bir Ctrl/Alt/Shift/Win + bir tuş).",`<div style="display:flex;gap:10px;align-items:center">${tg("hotkey",c.hotkey!==false)}<input type="text" data-cx="hotkey_combo" value="${esc(c.hotkey_combo||"ctrl+alt+t")}" placeholder="ctrl+alt+t" style="min-width:170px"></div>`)+
@@ -357,7 +443,7 @@ function renderSettings(){
    sr("Başlangıç sesi",null,`<div style="display:flex;gap:8px">${sl("beep_sound",[["rising","Yükselen"],["classic","Klasik bip"],["double","Çift bip"],["bell","Çan"],["tick","Tık"],["system","Windows sesi"],["none","Sessiz"]])}<button class="bt" data-test="beep">Dene</button></div>`)+
    sr("Ses seviyesi",null,rg("beep_volume",0,100,c.beep_volume,"%"))+
    sr("Onay / hata sesi","Araç çalışınca kısa onay, olmayınca alçak ses.",tg("feedback_sounds",c.feedback_sounds!==false));
-  else if(stab==="general")h=`<div class="sh">UYGULAMA</div>`+rowAuto()+
+  else if(stab==="general")h=`<div class="sh">UYGULAMA</div>`+rowAuto()+rowAccent()+
    sr("Kapatınca tepsiye küçül","Kapalıyken pencereyi kapatmak uygulamayı tamamen kapatır.",tg("close_to_tray",c.close_to_tray!==false))+
    `<div class="sh">KİŞİSELLEŞTİRME</div>`+
    sr("Hava durumu konumu","Boşsa IP adresinden bulunur. Örn. İstanbul.",`<input type="text" data-cx="weather_location" value="${esc(c.weather_location||"")}" placeholder="otomatik">`)+
@@ -390,6 +476,7 @@ function checkReport(){return (S.check||[]).map(c=>`[${c.status==="ok"?"TAMAM":c
 document.addEventListener("click",async e=>{
   const t=e.target.closest("button,.rw"); if(!t)return;
   if(t.dataset.view){setView(t.dataset.view);return}
+  if(t.dataset.accent){await setCfg("accent",t.dataset.accent);applyAccent();renderSettings();return}
   if(t.dataset.stab){stab=t.dataset.stab;renderSettings();return}
   if(t.id==="sidebtn"){await setCfg("sidebar_collapsed",!S.cfg.sidebar_collapsed);applySide();return}
   if(t.id==="quit"){if(confirm("Hey Tank tamamen kapatılsın mı?"))api().quit_app();return}
@@ -409,7 +496,7 @@ document.addEventListener("click",async e=>{
   if(t.dataset.ext){api().open_external("https://aistudio.google.com/api-keys");return}
   if(t.dataset.act==="opendata"){api().open_data_folder();return}
   if(t.dataset.act==="openlog"){api().open_log();return}
-  if(t.dataset.act==="reset"){if(confirm("Ayarlar varsayılana dönsün mü?")){S.cfg=await api().reset_settings();S.tools=(await api().init()).tools;applySide();renderSettings();renderMode()}return}
+  if(t.dataset.act==="reset"){if(confirm("Ayarlar varsayılana dönsün mü?")){S.cfg=await api().reset_settings();S.tools=(await api().init()).tools;applySide();applyAccent();renderSettings();renderMode()}return}
   if(t.dataset.act==="testmodels"){
     $("modelres").textContent="Modeller test ediliyor...";const r=await api().test_models();
     if(r.ok){S.modelTests=r.results;renderSettings()}else $("modelres").textContent="Hata: "+hintFor(r.error);return}
@@ -448,6 +535,7 @@ document.addEventListener("input",async e=>{
 });
 $("new").onclick=()=>openEdit("");
 $("ov").onclick=e=>{if(e.target===$("ov"))$("ov").classList.remove("on")};
+$("watchbtn").onclick=async()=>{const on=!(pol.watch_pref||pol.watching);await api().set_watch(on);pol.watch_pref=on;if(!on)pol.watching=false;renderHud(pol)};
 $("listen").onclick=async()=>{await setCfg("listening",!(S.cfg.listening!==false));renderMode()};
 $("c-yes").onclick=()=>{api().confirm_answer(confirmId,true);$("cov").classList.remove("on")};
 $("c-no").onclick=()=>{api().confirm_answer(confirmId,false);$("cov").classList.remove("on")};
@@ -511,10 +599,11 @@ async function tick(){
   try{
     const s=await api().poll(seq); seq=s.seq; pol=s;
     $("status").textContent=s.stale?"Motor yanıt vermiyor":s.status;
-    $("dot").style.background=s.stale?COL.error:(COL[s.state]||COL.wait);
+    $("dot").style.background=s.stale?stateColor("error"):stateColor(s.state);
     if(S.hasKey!==s.has_key){S.hasKey=s.has_key;$("banner").style.display=(!S.hasKey&&view==="home")?"flex":"none"}
     if(s.mode&&(s.mode!==S.cfg.listen_mode||s.listening!==(S.cfg.listening!==false))){S.cfg.listen_mode=s.mode;S.cfg.listening=s.listening;renderMode()}
     renderChat(s.chat||[]);
+    renderHud(s);
     $("heard").textContent=s.heard?`Uyandırma dinleyicisi son duyduğu: “${s.heard}”`:"";
     if(s.logs.length){const p=$("logbox");const nb=p.scrollTop+p.clientHeight>=p.scrollHeight-8;p.textContent+=s.logs.join("\n")+"\n";if(nb)p.scrollTop=p.scrollHeight}
     if(s.confirm&&s.confirm.id!==confirmId){confirmId=s.confirm.id;$("c-title").textContent=s.confirm.title;$("c-detail").textContent=s.confirm.detail;$("cov").classList.add("on")}
@@ -527,7 +616,7 @@ window.addEventListener("pywebviewready",async()=>{
   const d=await api().init();
   S={...S,shortcuts:d.shortcuts,cfg:d.config,mics:d.mics,outs:d.outs,voices:d.voices,langs:d.langs,tools:d.tools,memory:d.memory,auto:d.autostart,hasKey:d.has_key,dataDir:d.data_dir};
   $("ver").textContent=d.version; $("n-sc").textContent=S.shortcuts.length; $("n-mem").textContent=S.memory.length;
-  applySide(); renderMode(); setView("home"); requestAnimationFrame(loop); tick();
+  applySide(); applyAccent(); startClock(); renderMode(); setView("home"); requestAnimationFrame(loop); tick();
   if(!d.has_key&&!d.config.onboarded)showWiz(0);
 });
 </script>
