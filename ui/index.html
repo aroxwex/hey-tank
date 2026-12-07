@@ -4,12 +4,15 @@
 <meta charset="utf-8">
 <title>Hey Tank</title>
 <style>
-:root{--bg:#04070D;--side:#060B13;--panel:#0A121D;--glass:rgba(9,18,30,.74);--line:#10273A;--line2:#16354D;--line3:#1B405C;--hover:#0D1B2B;--btn:#0F2235;--txt:#E8F3FF;--mut:#6F8BA3;--sec:#AFC6DA;--ink:#04121A;--ac:#22D3EE;--ac2:#7DD3FC;--ok:var(--ac);--off:#17283A;--dbg:#3A1519;--dng:#FF8A8A;--dim:#456078;--div:#0C1B2A;--knob:#3A5670}
+:root{--bg:#0E0E0E;--side:#121212;--panel:#171717;--glass:rgba(23,23,23,.72);--line:#222222;--line2:#2A2A2A;--line3:#2C2C2C;--hover:#1F1F1F;--btn:#262626;--txt:#EDEDED;--mut:#8A8A8A;--sec:#C8C8C8;--ink:#111111;--ac:#4ADE80;--ac2:#86EFAC;--ok:var(--ac);--off:#3A3A3A;--dbg:#3B2020;--dng:#FF9A9A;--dim:#6A6A6A;--div:#1E1E1E;--knob:#5A5A5A}
+body[data-ac="white"]{--ac:#EDEDED;--ac2:#FFFFFF}
+body[data-ac="blue"]{--ac:#7DD3FC;--ac2:#BAE6FD}
+body[data-ac="amber"]{--ac:#FBBF24;--ac2:#FCD34D}
 body[data-ac="green"]{--ac:#4ADE80;--ac2:#86EFAC}
 body[data-ac="amber"]{--ac:#FBBF24;--ac2:#FCD34D}
 body[data-ac="violet"]{--ac:#A78BFA;--ac2:#C4B5FD}
 *{box-sizing:border-box}
-html,body{height:100%;margin:0;background:radial-gradient(1200px 700px at 60% 30%,#07121F 0%,var(--bg) 70%);color:var(--txt);font:13px/1.4 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;overflow:hidden;user-select:none}
+html,body{height:100%;margin:0;background:radial-gradient(1000px 640px at 58% 28%,#151515 0%,var(--bg) 72%);color:var(--txt);font:13px/1.4 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;overflow:hidden;user-select:none}
 code,.mono{font:12px "Cascadia Mono",Consolas,monospace;color:var(--sec)}
 button{font:inherit;color:inherit;cursor:pointer}
 #app{display:flex;height:100%}
@@ -41,7 +44,7 @@ input,select{height:30px}
 textarea{padding:8px 10px;resize:vertical;min-height:70px}
 input:focus,select:focus,textarea:focus{outline:1px solid var(--dim)}
 input.bad{border-color:var(--dng)}
-.pri{height:30px;border:0;border-radius:5px;padding:0 14px;background:var(--ac);color:var(--ink);font-weight:600}
+.pri{height:30px;border:0;border-radius:5px;padding:0 14px;background:var(--txt);color:var(--ink);font-weight:600}
 .bt{white-space:nowrap;border:1px solid var(--line3);background:var(--btn);border-radius:5px;padding:5px 10px;font-size:12px;font-weight:500}
 .bt.d{background:var(--dbg);border-color:var(--dbg);color:var(--dng)}
 .tg{width:28px;height:16px;border-radius:8px;border:0;background:var(--off);padding:2px;display:flex;flex:none}
@@ -80,6 +83,14 @@ input.bad{border-color:var(--dng)}
 .tag{font-style:normal;font-size:11px;color:var(--sec);border:1px solid var(--line2);border-radius:4px;padding:2px 8px;justify-self:start}
 .tag.w{color:var(--dng);border-color:var(--dbg)}
 .empty{padding:28px;text-align:center;color:var(--mut)}
+.stat{display:flex;gap:10px;flex-wrap:wrap}
+.chip{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 12px;font-size:12px;color:var(--sec)}
+.chip b{color:var(--txt);font-weight:500}
+.chip i{font-style:normal;font-weight:700}
+.subnav button{display:flex;align-items:center;gap:9px}
+.subnav svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.pn{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 16px;margin-bottom:14px}
+.pn .sr:last-child{border-bottom:0}
 .setwrap{display:flex;gap:28px;flex:1;min-height:0}
 .subnav{width:150px;flex:none;display:flex;flex-direction:column;gap:2px}
 .subnav button{background:none;border:0;border-radius:5px;padding:7px 10px;text-align:left;color:var(--sec)}
@@ -190,7 +201,8 @@ pre{margin:0;flex:1;overflow:auto;background:var(--panel);border:1px solid var(-
      <div class="tip">“Hey Tank, YouTube'da sakin bir müzik aç”</div>
      <div class="tip">“Ekranda ne yazıyor?”</div>
      <div class="tip">“Spotify'ın sesini kıs”</div>
-     <div class="tip">“20 dakika sonra beni uyar”</div></div>
+     <div class="tip">“Ekranda Gönder düğmesine tıkla”</div>
+     <div class="tip">“Yapılacaklara süt ekle”</div></div>
    </div>
   </div>
  </section>
@@ -202,7 +214,7 @@ pre{margin:0;flex:1;overflow:auto;background:var(--panel);border:1px solid var(-
  </section>
 
  <section class="view" id="v-tools">
-  <h2>Araçlar</h2>
+  <div class="bar"><h2 style="flex:1">Araçlar</h2><button class="bt" id="plreload">Eklentileri yenile</button><button class="bt" id="plopen">Eklenti klasörü</button></div>
   <div class="ds" style="max-width:660px">Tank'ın bilgisayarında yapabileceği işler. Kapattığın araç Tank'a hiç gösterilmez. “Onay ister” olanlar her seferinde ekranda sana sorar.</div>
   <div class="list grow" id="toolist"></div>
  </section>
@@ -215,6 +227,9 @@ pre{margin:0;flex:1;overflow:auto;background:var(--panel);border:1px solid var(-
   <div class="list" id="memlist"></div>
   <h2 style="margin-top:6px">Hatırlatıcılar</h2>
   <div class="list" id="remlist"></div>
+  <h2 style="margin-top:6px">Yapılacaklar</h2>
+  <div class="bar"><input id="noteq" placeholder="Yeni yapılacak..." style="flex:1"><button class="bt" id="noteadd">Ekle</button></div>
+  <div class="list" id="notelist"></div>
  </section>
 
  <section class="view" id="v-check">
@@ -224,7 +239,8 @@ pre{margin:0;flex:1;overflow:auto;background:var(--panel);border:1px solid var(-
  </section>
 
  <section class="view" id="v-settings">
-  <div class="bar"><h2 style="flex:1">Ayarlar</h2><div class="seg" id="setmode"><button data-smode="0">Basit</button><button data-smode="1">Gelişmiş</button></div></div>
+  <div class="bar"><h2 style="flex:1">Ayarlar</h2><input id="setq" type="search" placeholder="Ayarlarda ara..." style="width:220px"><div class="seg" id="setmode"><button data-smode="0">Basit</button><button data-smode="1">Gelişmiş</button></div></div>
+  <div class="stat" id="setstat"></div>
   <div class="setwrap">
    <div class="subnav" id="subnav"></div>
    <div class="setbody" id="setbox"></div>
@@ -244,16 +260,16 @@ pre{margin:0;flex:1;overflow:auto;background:var(--panel);border:1px solid var(-
  <div class="row"><button class="bt" id="c-no">Hayır</button><button class="pri" id="c-yes">Evet, çalıştır</button></div></div></div>
 
 <script>
-let S={shortcuts:[],cfg:{},mics:[],outs:[],voices:[],langs:[],tools:[],memory:[],auto:false,hasKey:false,modelTests:[],check:[],dataDir:""};
+let S={shortcuts:[],cfg:{},mics:[],outs:[],voices:[],langs:[],tools:[],memory:[],auto:false,hasKey:false,modelTests:[],check:[],notes:[],lastTest:null,dataDir:""};
 let view="home", stab="gemini", sel=null, seq=0, pol={state:"loading"}, chatKey="", confirmId=null;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const api=()=>window.pywebview.api;
-let AC1="#22D3EE",AC2="#7DD3FC";
-const ACC={cyan:["#22D3EE","#7DD3FC"],green:["#4ADE80","#86EFAC"],amber:["#FBBF24","#FCD34D"],violet:["#A78BFA","#C4B5FD"]};
+let AC1="#4ADE80",AC2="#86EFAC";
+const ACC={green:["#4ADE80","#86EFAC"],white:["#EDEDED","#FFFFFF"],blue:["#7DD3FC","#BAE6FD"],amber:["#FBBF24","#FCD34D"]};
 const STATE_LABEL={wait:"HAZIR",connecting:"BAĞLANIYOR",listen:"DİNLİYOR",think:"DÜŞÜNÜYOR",speak:"KONUŞUYOR",pause:"DURAKLATILDI",loading:"YÜKLENİYOR",error:"HATA"};
-function stateColor(m){return {wait:AC1,connecting:AC2,listen:AC1,think:"#FBBF24",speak:AC2,pause:"#456078",loading:"#6F8BA3",error:"#FF8A8A"}[m]||AC1}
-function applyAccent(){const a=ACC[S.cfg.accent]?S.cfg.accent:"cyan";document.body.dataset.ac=a;AC1=ACC[a][0];AC2=ACC[a][1]}
+function stateColor(m){return {wait:"#8A8A8A",connecting:"#C8C8C8",listen:AC1,think:"#EDEDED",speak:AC2,pause:"#6A6A6A",loading:"#8A8A8A",error:"#FF9A9A"}[m]||"#8A8A8A"}
+function applyAccent(){const a=ACC[S.cfg.accent]?S.cfg.accent:"green";document.body.dataset.ac=a;AC1=ACC[a][0];AC2=ACC[a][1]}
 let evKey="";
 function startClock(){const f=()=>{const d=new Date();$("clk").textContent=d.toLocaleTimeString("tr-TR");$("dt").textContent=d.toLocaleDateString("tr-TR",{weekday:"long",day:"numeric",month:"long"})};f();setInterval(f,1000)}
 const MODES={wake:"Hey Tank",continuous:"Sürekli",tap:"Dokun"};
@@ -275,7 +291,7 @@ function draw(now){
   sweep+=dt*(m==="think"?3.2:m==="listen"?1.1:.7);
   cx.clearRect(0,0,SZ,SZ); cx.save(); cx.translate(SZ/2,SZ/2); cx.lineCap="round"; cx.globalAlpha=b;
   const sc=.82+.18*b; cx.scale(sc,sc);
-  const g=cx.createRadialGradient(0,0,20,0,0,250); g.addColorStop(0,rgba(col,.12+lvl*.22)); g.addColorStop(1,rgba(col,0));
+  const g=cx.createRadialGradient(0,0,20,0,0,250); g.addColorStop(0,rgba(col,.07+lvl*.14)); g.addColorStop(1,rgba(col,0));
   cx.fillStyle=g; cx.beginPath(); cx.arc(0,0,250,0,6.2832); cx.fill();
   [78,118,152,186].forEach((r,i)=>ring(r,col,.07-i*.008,1));
   ring(236,col,.28,1);
@@ -294,13 +310,13 @@ function draw(now){
   for(let i=0;i<=N;i++){const a=i/N*6.2832,n=Math.sin(a*5+T*3)*.5+Math.sin(a*9-T*4.1)*.35+Math.sin(a*13+T*2.3)*.25,rr=84+amp*n*(.4+lvl*1.3)+(m==="wait"?Math.sin(T*1.2)*1.5:0),x=Math.cos(a)*rr,y=Math.sin(a)*rr;i?cx.lineTo(x,y):cx.moveTo(x,y)}
   cx.closePath(); cx.shadowColor=col; cx.shadowBlur=12+lvl*16; cx.strokeStyle=col; cx.lineWidth=2; cx.stroke(); cx.shadowBlur=0;
   if(m==="think"){for(let i=0;i<3;i++){const a=T*2.4+i*2.094;cx.fillStyle=col;cx.shadowColor=col;cx.shadowBlur=10;cx.beginPath();cx.arc(Math.cos(a)*128,Math.sin(a)*128,3.2,0,6.2832);cx.fill();cx.shadowBlur=0}}
-  const cg2=cx.createRadialGradient(0,0,4,0,0,66); cg2.addColorStop(0,rgba(col,.22+lvl*.3)); cg2.addColorStop(1,rgba(col,.03));
+  const cg2=cx.createRadialGradient(0,0,4,0,0,66); cg2.addColorStop(0,rgba(col,.14+lvl*.22)); cg2.addColorStop(1,rgba(col,.03));
   cx.fillStyle=cg2; cx.beginPath(); cx.arc(0,0,66,0,6.2832); cx.fill(); ring(66,col,.55,1);
   cx.textAlign="center"; cx.textBaseline="middle"; try{cx.letterSpacing="4px"}catch(e){}
-  cx.fillStyle=rgba("#E8F3FF",.78); cx.font="600 12px 'Segoe UI Variable Text','Segoe UI',sans-serif"; cx.fillText("HEY TANK",2,-8);
+  cx.fillStyle=rgba("#EDEDED",.78); cx.font="600 12px 'Segoe UI Variable Text','Segoe UI',sans-serif"; cx.fillText("HEY TANK",2,-8);
   try{cx.letterSpacing="3px"}catch(e){}
   cx.fillStyle=col; cx.font="600 10px 'Cascadia Mono',Consolas,monospace"; cx.fillText(STATE_LABEL[m]||"HAZIR",1.5,12);
-  if(pol.watching){cx.fillStyle=rgba("#FBBF24",.75+.25*Math.sin(T*4));cx.font="9px 'Cascadia Mono',Consolas,monospace";cx.fillText("● EKRAN İZLENİYOR",1.5,30)}
+  if(pol.watching){cx.fillStyle=rgba(AC1,.75+.25*Math.sin(T*4));cx.font="9px 'Cascadia Mono',Consolas,monospace";cx.fillText("● EKRAN İZLENİYOR",1.5,30)}
   try{cx.letterSpacing="0px"}catch(e){}
   cx.restore();
 }
@@ -375,18 +391,22 @@ function openEdit(id){
   };
 }
 
-const GROUP_ORDER=["Web & Uygulama","Medya & Ses","Dosya & Oyun","Sistem & Bilgi","Hafıza & Hatırlatıcı","Oturum","Gelişmiş","Diğer"];
+const GROUP_ORDER=["Web & Uygulama","Medya & Ses","Dosya & Oyun","Ekran Kontrolü","Sistem & Bilgi","Hafıza & Hatırlatıcı","Notlar","Oturum","Eklentiler","Gelişmiş","Diğer"];
 function renderTools(){
   const gr={}; S.tools.forEach(t=>(gr[t.group]=gr[t.group]||[]).push(t));
   $("toolist").innerHTML=GROUP_ORDER.filter(g=>gr[g]).map(g=>`<div class="gh">${esc(g.toUpperCase())}</div>`+gr[g].map(t=>`<div class="rw tl ${t.enabled?"":"off"}">
    <button class="tg ${t.enabled?"on":""}" data-tool="${t.name}" aria-label="${esc(t.label)} aç/kapat"><u></u></button>
-   <b>${esc(t.label)}</b><span class="ds">${esc(t.desc)}</span>${t.danger?'<i class="tag w">Onay ister</i>':"<span></span>"}</div>`).join("")).join("");
+   <b>${esc(t.label)}</b><span class="ds">${esc(t.desc)}</span>${t.danger?'<i class="tag w">Onay ister</i>':t.group==="Eklentiler"?'<i class="tag">Eklenti</i>':"<span></span>"}</div>`).join("")).join("");
 }
 
+function renderNotes(){
+  $("notelist").innerHTML=S.notes.length?S.notes.map(n=>`<div class="rw ml" style="grid-template-columns:36px 1fr 70px"><button class="tg ${n.done?"on":""}" data-note="${esc(n.id)}" aria-label="Tamamla"><u></u></button><span class="ds" style="user-select:text;${n.done?"text-decoration:line-through;color:var(--mut)":""}">${esc(n.text)}</span><span style="text-align:right"><button class="bt d" data-notedel="${esc(n.id)}">Sil</button></span></div>`).join(""):`<div class="empty">Liste boş. “Yapılacaklara süt ekle” de.</div>`;
+}
 async function renderMemory(){
   $("n-mem").textContent=S.memory.length;
   $("memtg").classList.toggle("on",S.cfg.use_memory!==false);
   $("memlist").innerHTML=S.memory.length?S.memory.map(m=>`<div class="rw ml"><b>${esc(m.key)}</b><span class="ds" style="user-select:text">${esc(m.value)}</span><span style="text-align:right"><button class="bt d" data-memdel="${esc(m.key)}">Sil</button></span></div>`).join(""):`<div class="empty">Henüz bir şey hatırlamıyor. “Benim adım ...” ya da “favori müziğim ...” de.</div>`;
+  renderNotes();
   const rem=await api().get_reminders();
   $("remlist").innerHTML=rem.length?rem.map(r=>`<div class="rw ml"><b>${esc(r.due)}</b><span class="ds" style="user-select:text">${esc(r.text)}</span><span style="text-align:right"><button class="bt d" data-remdel="${esc(r.id)}">Sil</button></span></div>`).join(""):`<div class="empty">Bekleyen hatırlatıcı yok. “20 dakika sonra bana su içmeyi hatırlat” de.</div>`;
 }
@@ -397,68 +417,96 @@ function openMemAdd(){
   $("m-s").onclick=async()=>{const k=$("m-k").value.trim(),v=$("m-v").value.trim();if(!k||!v)return;S.memory=await api().add_memory(k,v);$("ov").classList.remove("on");renderMemory()};
 }
 
-const TABS=[["gemini","Gemini"],["listen","Dinleme"],["sound","Ses"],["general","Genel"],["adv","Bakım"]];
+const TABS=[
+ ["gemini","Gemini",'<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>'],
+ ["listen","Dinleme",'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'],
+ ["sound","Ses",'<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 8a5 5 0 0 1 0 8"/>'],
+ ["control","Ekran ve kontrol",'<path d="M5 3l14 7-6 2-2 6z"/>'],
+ ["general","Genel",'<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>'],
+ ["adv","Bakım",'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>']];
 const LIVE_LABELS={"gemini-3.8-live":"Gemini 3.8 Live (önerilen)","gemini-3.8-live-extended-thinking":"Gemini 3.8 Live · Derin düşünme (daha yavaş)"};
 const LIVE_KNOWN=["gemini-3.8-live","gemini-3.8-live-extended-thinking"];
+function ctlKey(){return `<div><div style="display:flex;gap:8px"><input id="key" type="password" placeholder="${S.hasKey?"•••••••• (kayıtlı)":"AIza..."}" style="width:170px;min-width:0"><button class="bt" id="keybtn">Kaydet ve dene</button><button class="bt" data-ext="1">Anahtar al</button></div>
+ <label style="display:flex;gap:6px;margin-top:6px;font-size:12px;color:var(--sec)"><input type="checkbox" id="portable" style="height:auto"> Klasörü başka bilgisayara taşıyacağım (şifresiz sakla)</label><div class="res" id="keyres"></div></div>`}
+function ctlModel(){
+  const cur=S.cfg.live_model||"", tests=S.modelTests||[], lab=m=>LIVE_LABELS[m]||m;
+  const base=tests.length?tests.filter(t=>t.ok).map(t=>t.model):LIVE_KNOWN, opts=[...new Set([...base,cur].filter(Boolean))];
+  const info=tests.map(t=>`${t.ok?"✓":"✕"} ${lab(t.model)}${t.ok?"":" — "+String(t.error||"").slice(0,80)}`).join("\n");
+  return `<div><div style="display:flex;gap:8px"><select id="model-sel" style="min-width:280px"><option value="">Otomatik (önerilen)</option>${opts.map(m=>`<option value="${esc(m)}" ${m===cur?"selected":""}>${esc(lab(m))}</option>`).join("")}</select><button class="bt" data-act="testmodels">Modelleri test et</button></div><div class="res" id="modelres">${esc(info)}</div></div>`;
+}
+function ctlAccent(){return `<div style="display:flex;gap:9px">${Object.entries(ACC).map(([k,v])=>`<button data-accent="${k}" title="${k}" aria-label="${k}" style="width:22px;height:22px;border-radius:50%;border:2px solid ${S.cfg.accent===k?"var(--txt)":"var(--line2)"};background:${v[0]}"></button>`).join("")}</div>`}
+function defs(){
+  const c=S.cfg, yn=(k,d)=>d?c[k]!==false:!!c[k];
+  const L=[["wake","“Hey Tank” ile uyan"],["continuous","Sürekli dinle"],["tap","Sadece dokun / kısayol"]];
+  return [
+   {tab:"gemini",sec:"BAĞLANTI",basic:1,title:"API anahtarı",desc:"Ücretsiz anahtar için “Anahtar al” düğmesi Google AI Studio'yu açar. Anahtar bu bilgisayarda şifrelenerek saklanır.",html:ctlKey},
+   {tab:"gemini",title:"Model",desc:"“Otomatik” anahtarının erişebildiği en uygun modeli seçer. “Modelleri test et” hangilerinin gerçekten çalıştığını gösterir.",html:ctlModel},
+   {tab:"gemini",sec:"KONUŞMA",basic:1,title:"Dil",desc:"Türkçe seçiliyken Tank yalnızca Türkçe anlar ve konuşur.",type:"select",key:"language",opts:()=>S.langs.map(l=>[l.id,l.name])},
+   {tab:"gemini",basic:1,title:"Ses",desc:"Tank'ın konuşma sesi.",type:"select",key:"voice",opts:()=>S.voices.map(v=>[v,v])},
+   {tab:"listen",sec:"DİNLEME MODU",basic:1,title:"Dinleme modu",desc:"Hey Tank: sen seslenince dinler. Sürekli: hep açıktır, adını duyunca cevap verir. Dokun: daire ya da kısayolla.",type:"select",key:"listen_mode",opts:()=>L},
+   {tab:"listen",title:"Genel kısayol",desc:"Uyandırma kelimesi olmadan başlatır / durdurur. En az bir Ctrl/Alt/Shift/Win + bir tuş (örn. ctrl+alt+t).",html:()=>`<div style="display:flex;gap:10px;align-items:center"><button class="tg ${yn("hotkey",1)?"on":""}" data-tg="hotkey" aria-label="hotkey"><u></u></button><input type="text" data-cx="hotkey_combo" value="${esc(c.hotkey_combo||"ctrl+alt+t")}" placeholder="ctrl+alt+t" style="min-width:170px"></div>`},
+   {tab:"listen",sec:"“HEY TANK” DİNLEYİCİSİ",title:"Dinleyici modeli",desc:"Tutmazsa diğerini dene; Kayıt sekmesinde ne duyduğu görünür.",type:"select",key:"wake_lang",opts:()=>[["tr","Türkçe model"],["en","İngilizce model"]]},
+   {tab:"listen",title:"Hassasiyet",desc:"Yanlışlıkla uyanıyorsa “Sıkı”, hiç uyanmıyorsa “Hassas”.",type:"select",key:"wake_sens",opts:()=>[["strict","Sıkı"],["normal","Dengeli"],["sensitive","Hassas"]]},
+   {tab:"listen",title:"Oyun modu",desc:"Tam ekran bir oyun açıkken “Hey Tank” dinlemesini duraklatır (yanlış uyanmayı önler). Daire ve kısayol çalışmaya devam eder.",type:"toggle",key:"game_mode",def:0},
+   {tab:"listen",sec:"OTURUM",title:"Konuşma sonrası bekleme",desc:"Bu süre konuşulmazsa oturum kapanır (Hey Tank ve dokun modları).",type:"range",key:"idle_sec",min:10,max:60,unit:"sn"},
+   {tab:"listen",title:"Kulaklık modu",desc:"Açıkken Tank konuşurken sen de araya girebilirsin. Hoparlör kullanıyorsan kapalı bırak (yankı).",type:"toggle",key:"barge_in",def:0},
+   {tab:"listen",sec:"GİRİŞ",title:"Mikrofon",type:"select",key:"mic_device",opts:()=>S.mics.map(m=>[m.id,m.name])},
+   {tab:"sound",title:"Hoparlör",type:"select",key:"out_device",opts:()=>S.outs.map(m=>[m.id,m.name])},
+   {tab:"sound",title:"Başlangıç sesi",html:()=>`<div style="display:flex;gap:8px"><select data-c="beep_sound">${[["rising","Yükselen"],["classic","Klasik bip"],["double","Çift bip"],["bell","Çan"],["tick","Tık"],["system","Windows sesi"],["none","Sessiz"]].map(([v,l])=>`<option value="${v}" ${c.beep_sound===v?"selected":""}>${l}</option>`).join("")}</select><button class="bt" data-test="beep">Dene</button></div>`},
+   {tab:"sound",title:"Ses seviyesi",type:"range",key:"beep_volume",min:0,max:100,unit:"%"},
+   {tab:"sound",title:"Onay / hata sesi",desc:"Araç çalışınca kısa onay, olmayınca alçak ses.",type:"toggle",key:"feedback_sounds",def:1},
+   {tab:"control",sec:"EKRAN KONTROLÜ",title:"Tıklamadan önce onay",desc:"Tank ekranda bir yere tıklarken ne zaman sana soracak? Riskli işler: sil, gönder, öde, kapat gibi.",type:"select",key:"click_confirm",opts:()=>[["risky","Sadece riskli işlerde sor (önerilen)"],["always","Her tıklamada sor"],["never","Hiç sorma"]]},
+   {tab:"control",title:"Araçlar",desc:"Tank'ın yapabildiği işleri tek tek aç ya da kapat (ekran kontrolü, dosya, medya, eklentiler...).",html:()=>`<button class="bt" data-act="gotools">Araçları yönet</button>`},
+   {tab:"general",sec:"UYGULAMA",basic:1,title:"Windows ile başlat",desc:"Açılışta pencere göstermeden tepsiye iner.",type:"toggle",key:"autostart"},
+   {tab:"general",basic:1,title:"Vurgu rengi",desc:"Arayüzün ve dairenin canlı rengi.",html:ctlAccent},
+   {tab:"general",title:"Kapatınca tepsiye küçül",desc:"Kapalıyken pencereyi kapatmak uygulamayı tamamen kapatır.",type:"toggle",key:"close_to_tray",def:1},
+   {tab:"general",sec:"KİŞİSELLEŞTİRME",title:"Hava durumu konumu",desc:"Boşsa IP adresinden bulunur. Örn. İstanbul.",type:"text",key:"weather_location",ph:"otomatik"},
+   {tab:"general",title:"Ek talimatlar",desc:"Tank'a her oturumda verilen kalıcı notlar. Örn. “Bana abi de, müziği hep Spotify'da aç.”",type:"area",key:"custom_instructions"},
+   {tab:"general",title:"Hafızayı kullan",desc:"Tank'ın kaydettiği bilgileri oturum başında kullanır (Hafıza sayfası).",type:"toggle",key:"use_memory",def:1},
+   {tab:"adv",sec:"VERİ",title:"Veri klasörü",desc:`Ayarların, kısayolların, hafızanın ve notların durduğu yer: <span class="mono">${esc(S.dataDir)}</span><br>Yeni sürümü kurarken HeyTank klasörünü değiştir ama <b>data</b> klasörünü koru.`,html:()=>`<button class="bt" data-act="opendata">Klasörü aç</button>`},
+   {tab:"adv",title:"Yedekle / geri yükle",desc:"Ayarlar, kısayollar, hafıza ve notlar tek dosyada. API anahtarı yedeğe girmez; başka bir bilgisayara ya da arkadaşına taşımak için kullan.",html:()=>`<div style="display:flex;gap:8px"><button class="bt" data-act="export">Yedekle</button><button class="bt" data-act="import">Geri yükle</button></div>`},
+   {tab:"adv",title:"Eklentiler",desc:"data/plugins klasörüne koyduğun .py dosyaları Tank'a yeni araçlar ekler. Ayrıntılar README dosyasında.",html:()=>`<div style="display:flex;gap:8px"><button class="bt" data-act="openplugins">Klasörü aç</button><button class="bt" data-act="reloadplugins">Yenile</button></div>`},
+   {tab:"adv",title:"Günlük dosyası",desc:"Kayıt sekmesindeki satırlar data/hey-tank.log dosyasına da yazılır.",html:()=>`<div style="display:flex;gap:8px;align-items:center"><button class="tg ${yn("log_to_file",1)?"on":""}" data-tg="log_to_file" aria-label="log"><u></u></button><button class="bt" data-act="openlog">Aç</button></div>`},
+   {tab:"adv",sec:"BAKIM",title:"Kurulum sihirbazı",desc:"Anahtar alma adımlarını ve bağlantı testini yeniden gösterir.",html:()=>`<button class="bt" data-wiz="0">Sihirbazı aç</button>`},
+   {tab:"adv",title:"Ayarları sıfırla",desc:"Tüm ayarlar varsayılana döner. Anahtarın, kısayolların, hafızan ve notların korunur.",html:()=>`<button class="bt d" data-act="reset">Sıfırla</button>`},
+   {tab:"adv",sec:"HAKKINDA",title:"Gizlilik",desc:"Konuşma, oturum açıkken Gemini API'ye gönderilir. Ayrıntılar README dosyasında.",html:()=>"<span></span>"},
+   {tab:"adv",title:"Sürüm",desc:`Hey Tank ${esc($("ver").textContent)}`,html:()=>"<span></span>"}
+  ];
+}
+function rowHtml(d){
+  const c=S.cfg; let ctl="";
+  if(d.html)ctl=d.html();
+  else if(d.type==="select")ctl=`<select data-c="${d.key}">${d.opts().map(([v,l])=>`<option value="${v??""}" ${String(c[d.key]??"")===String(v??"")?"selected":""}>${esc(l)}</option>`).join("")}</select>`;
+  else if(d.type==="toggle"){const on=d.key==="autostart"?S.auto:(d.def?c[d.key]!==false:!!c[d.key]);ctl=`<button class="tg ${on?"on":""}" data-tg="${d.key}" aria-label="${d.key}"><u></u></button>`}
+  else if(d.type==="range")ctl=`<div style="display:flex;align-items:center;gap:10px"><input type="range" min="${d.min}" max="${d.max}" value="${c[d.key]}" data-r="${d.key}"><span class="mono" id="rv-${d.key}" style="width:46px">${c[d.key]}${d.unit||""}</span></div>`;
+  else if(d.type==="text")ctl=`<input type="text" data-cx="${d.key}" value="${esc(c[d.key]||"")}" placeholder="${d.ph||""}">`;
+  else if(d.type==="area")ctl=`<textarea data-cx="${d.key}" rows="4" placeholder="İsteğe bağlı">${esc(c[d.key]||"")}</textarea>`;
+  return `<div class="sr ${d.type==="area"?"col":""}"><div>${d.title}${d.desc?`<small>${d.desc}</small>`:""}</div>${ctl}</div>`;
+}
+function renderStat(){
+  const c=S.cfg, lt=S.lastTest, L={wake:"Hey Tank",continuous:"Sürekli",tap:"Dokun"}, lang=(S.langs.find(l=>l.id===c.language)||{}).name||"";
+  const conn=lt?(lt.ok?`<i style="color:var(--ac)">✓</i> <b>${esc((lt.model||"").replace("gemini-",""))}</b>`:`<i style="color:var(--dng)">✕</i> <b>Bağlanamadı</b>`):`<b>Test edilmedi</b>`;
+  $("setstat").innerHTML=`<div class="chip">Anahtar ${S.hasKey?'<i style="color:var(--ac)">✓</i> <b>Kayıtlı</b>':'<i style="color:var(--dng)">✕</i> <b>Yok</b>'}</div><div class="chip">Bağlantı ${conn} <button class="bt" data-act="probe">Dene</button></div><div class="chip">Mod <b>${L[c.listen_mode]||""}</b></div><div class="chip">Dil <b>${esc(lang)}</b></div>`;
+}
 function renderSettings(){
-  const adv=!!S.cfg.advanced_settings, c=S.cfg;
+  const adv=!!S.cfg.advanced_settings, q=($("setq").value||"").trim().toLowerCase(), all=defs();
   document.querySelectorAll("#setmode button").forEach(b=>b.classList.toggle("a",(b.dataset.smode==="1")===adv));
-  $("subnav").style.display=adv?"flex":"none";
-  $("subnav").innerHTML=TABS.map(([k,l])=>`<button class="${k===stab?"a":""}" data-stab="${k}">${l}</button>`).join("");
-  const sl=(k,opts)=>`<select data-c="${k}">${opts.map(([v,l])=>`<option value="${v??""}" ${String(c[k]??"")===String(v??"")?"selected":""}>${esc(l)}</option>`).join("")}</select>`;
-  const tg=(k,on)=>`<button class="tg ${on?"on":""}" data-tg="${k}" aria-label="${k}"><u></u></button>`;
-  const sr=(t,sm,ctl,cls)=>`<div class="sr ${cls||""}"><div>${t}${sm?`<small>${sm}</small>`:""}</div>${ctl}</div>`;
-  const rg=(k,min,max,val,unit)=>`<div style="display:flex;align-items:center;gap:10px"><input type="range" min="${min}" max="${max}" value="${val}" data-r="${k}"><span class="mono" id="rv-${k}" style="width:46px">${val}${unit||""}</span></div>`;
-  const rowKey=()=>sr("API anahtarı","Ücretsiz anahtar için “Anahtar al” düğmesi Google AI Studio'yu açar. Anahtar bu bilgisayarda şifrelenerek saklanır.",
-    `<div><div style="display:flex;gap:8px"><input id="key" type="password" placeholder="${S.hasKey?"•••••••• (kayıtlı)":"AIza..."}" style="width:170px;min-width:0"><button class="bt" id="keybtn">Kaydet ve dene</button><button class="bt" data-ext="1">Anahtar al</button></div>
-    <label style="display:flex;gap:6px;margin-top:6px;font-size:12px;color:var(--sec)"><input type="checkbox" id="portable" style="height:auto"> Klasörü başka bilgisayara taşıyacağım (şifresiz sakla)</label><div class="res" id="keyres"></div></div>`);
-  const rowModel=()=>{
-    const cur=c.live_model||"", tests=S.modelTests||[];
-    const lab=m=>LIVE_LABELS[m]||m;
-    const base=tests.length?tests.filter(t=>t.ok).map(t=>t.model):LIVE_KNOWN;
-    const opts=[...new Set([...base,cur].filter(Boolean))];
-    const info=tests.map(t=>`${t.ok?"✓":"✕"} ${lab(t.model)}${t.ok?"":" — "+String(t.error||"").slice(0,80)}`).join("\n");
-    return sr("Model","“Otomatik” anahtarının erişebildiği en uygun modeli seçer. “Modelleri test et” hangilerinin gerçekten çalıştığını gösterir.",
-      `<div><div style="display:flex;gap:8px"><select id="model-sel" style="min-width:280px"><option value="">Otomatik (önerilen)</option>${opts.map(m=>`<option value="${esc(m)}" ${m===cur?"selected":""}>${esc(lab(m))}</option>`).join("")}</select><button class="bt" data-act="testmodels">Modelleri test et</button></div><div class="res" id="modelres">${esc(info)}</div></div>`);
-  };
-  const rowLang=()=>sr("Dil","Türkçe seçiliyken Tank yalnızca Türkçe anlar ve konuşur.",sl("language",S.langs.map(l=>[l.id,l.name])));
-  const rowVoice=()=>sr("Ses",null,sl("voice",S.voices.map(v=>[v,v])));
-  const rowMode=()=>sr("Dinleme modu","Hey Tank: sen seslenince dinler. Sürekli: hep açıktır, adını duyunca cevap verir. Dokun: daire ya da kısayolla.",sl("listen_mode",[["wake","“Hey Tank” ile uyan"],["continuous","Sürekli dinle"],["tap","Sadece dokun / kısayol"]]));
-  const rowAccent=()=>sr("Vurgu rengi","Arayüzün ve dairenin rengi.",`<div style="display:flex;gap:9px">${Object.entries(ACC).map(([k,v])=>`<button data-accent="${k}" title="${k}" aria-label="${k}" style="width:22px;height:22px;border-radius:50%;border:2px solid ${S.cfg.accent===k?"var(--txt)":"transparent"};background:${v[0]}"></button>`).join("")}</div>`);
-  const rowAuto=()=>sr("Windows ile başlat","Açılışta pencere göstermeden tepsiye iner.",tg("autostart",S.auto));
-  let h="";
-  if(!adv)h=rowKey()+rowLang()+rowVoice()+rowMode()+rowAccent()+rowAuto();
-  else if(stab==="gemini")h=`<div class="sh">BAĞLANTI</div>`+rowKey()+rowModel()+`<div class="sh">KONUŞMA</div>`+rowLang()+rowVoice();
-  else if(stab==="listen")h=`<div class="sh">DİNLEME MODU</div>`+rowMode()+
-   sr("Genel kısayol","Uyandırma kelimesi olmadan başlatır / durdurur. Örn. ctrl+alt+t, ctrl+shift+space (en az bir Ctrl/Alt/Shift/Win + bir tuş).",`<div style="display:flex;gap:10px;align-items:center">${tg("hotkey",c.hotkey!==false)}<input type="text" data-cx="hotkey_combo" value="${esc(c.hotkey_combo||"ctrl+alt+t")}" placeholder="ctrl+alt+t" style="min-width:170px"></div>`)+
-   `<div class="sh">“HEY TANK” DİNLEYİCİSİ</div>`+
-   sr("Dinleyici modeli","Tutmazsa diğerini dene; Kayıt sekmesinde ne duyduğu görünür.",sl("wake_lang",[["tr","Türkçe model"],["en","İngilizce model"]]))+
-   sr("Hassasiyet","Yanlışlıkla uyanıyorsa “Sıkı”, hiç uyanmıyorsa “Hassas”.",sl("wake_sens",[["strict","Sıkı"],["normal","Dengeli"],["sensitive","Hassas"]]))+
-   `<div class="sh">OTURUM</div>`+
-   sr("Konuşma sonrası bekleme","Bu süre konuşulmazsa oturum kapanır (Hey Tank ve dokun modları).",rg("idle_sec",10,60,c.idle_sec,"sn"))+
-   sr("Kulaklık modu","Açıkken Tank konuşurken sen de araya girebilirsin. Hoparlör kullanıyorsan kapalı bırak (yankı).",tg("barge_in",!!c.barge_in))+
-   `<div class="sh">GİRİŞ</div>`+sr("Mikrofon",null,sl("mic_device",S.mics.map(m=>[m.id,m.name])));
-  else if(stab==="sound")h=
-   sr("Hoparlör",null,sl("out_device",S.outs.map(m=>[m.id,m.name])))+
-   sr("Başlangıç sesi",null,`<div style="display:flex;gap:8px">${sl("beep_sound",[["rising","Yükselen"],["classic","Klasik bip"],["double","Çift bip"],["bell","Çan"],["tick","Tık"],["system","Windows sesi"],["none","Sessiz"]])}<button class="bt" data-test="beep">Dene</button></div>`)+
-   sr("Ses seviyesi",null,rg("beep_volume",0,100,c.beep_volume,"%"))+
-   sr("Onay / hata sesi","Araç çalışınca kısa onay, olmayınca alçak ses.",tg("feedback_sounds",c.feedback_sounds!==false));
-  else if(stab==="general")h=`<div class="sh">UYGULAMA</div>`+rowAuto()+rowAccent()+
-   sr("Kapatınca tepsiye küçül","Kapalıyken pencereyi kapatmak uygulamayı tamamen kapatır.",tg("close_to_tray",c.close_to_tray!==false))+
-   `<div class="sh">KİŞİSELLEŞTİRME</div>`+
-   sr("Hava durumu konumu","Boşsa IP adresinden bulunur. Örn. İstanbul.",`<input type="text" data-cx="weather_location" value="${esc(c.weather_location||"")}" placeholder="otomatik">`)+
-   sr("Ek talimatlar","Tank'a her oturumda verilen kalıcı notlar. Örn. “Bana abi de, müziği hep Spotify'da aç.”",`<textarea data-cx="custom_instructions" rows="4" placeholder="İsteğe bağlı">${esc(c.custom_instructions||"")}</textarea>`,"col")+
-   sr("Hafızayı kullan","Tank'ın kaydettiği bilgileri oturum başında kullanır (Hafıza sayfası).",tg("use_memory",c.use_memory!==false));
-  else h=`<div class="sh">VERİ</div>`+
-   sr("Veri klasörü",`Ayarların, kısayolların ve hafızanın durduğu yer: <span class="mono">${esc(S.dataDir)}</span><br>Yeni sürümü kurarken HeyTank klasörünü değiştir ama <b>data</b> klasörünü koru.`,`<button class="bt" data-act="opendata">Klasörü aç</button>`)+
-   sr("Günlük dosyası","Kayıt sekmesindeki satırlar data/hey-tank.log dosyasına da yazılır.",`<div style="display:flex;gap:8px;align-items:center">${tg("log_to_file",c.log_to_file!==false)}<button class="bt" data-act="openlog">Aç</button></div>`)+
-   `<div class="sh">BAKIM</div>`+
-   sr("Kurulum sihirbazı","Anahtar alma adımlarını ve bağlantı testini yeniden gösterir.",`<button class="bt" data-wiz="0">Sihirbazı aç</button>`)+
-   sr("Ayarları sıfırla","Tüm ayarlar varsayılana döner. Anahtarın, kısayolların ve hafızan korunur.",`<button class="bt d" data-act="reset">Sıfırla</button>`)+
-   `<div class="sh">HAKKINDA</div>`+
-   sr("Gizlilik","Konuşma, oturum açıkken Gemini API'ye gönderilir. Ayrıntılar README dosyasında.","<span></span>")+
-   sr("Sürüm",`Hey Tank ${esc($("ver").textContent)}`,"<span></span>");
-  $("setbox").innerHTML=h;
+  renderStat();
+  const nav=adv&&!q;
+  $("subnav").style.display=nav?"flex":"none";
+  $("subnav").innerHTML=TABS.map(([k,l,ic])=>`<button class="${k===stab?"a":""}" data-stab="${k}"><svg viewBox="0 0 24 24">${ic}</svg>${l}</button>`).join("");
+  let list;
+  if(q)list=all.filter(d=>(d.title+" "+(d.desc||"")+" "+(d.key||"")).toLowerCase().includes(q));
+  else if(!adv)list=all.filter(d=>d.basic);
+  else list=all.filter(d=>d.tab===stab);
+  let h="", open=false;
+  list.forEach(d=>{
+    if(d.sec&&!q&&adv){if(open)h+="</div>";h+=`<div class="sh">${d.sec}</div><div class="pn">`;open=true}
+    else if(!open){h+=`<div class="pn">`;open=true}
+    h+=rowHtml(d);
+  });
+  if(open)h+="</div>";
+  $("setbox").innerHTML=h||`<div class="empty">“${esc(q)}” ile eşleşen ayar yok.</div>`;
 }
 
 function renderCheck(){
@@ -484,6 +532,11 @@ document.addEventListener("click",async e=>{
   if(t.id==="memadd"){openMemAdd();return}
   if(t.id==="memclear"){if(confirm("Hafızadaki her şey silinsin mi?")){S.memory=await api().clear_memory();renderMemory()}return}
   if(t.id==="memtg"){await setCfg("use_memory",!(S.cfg.use_memory!==false));renderMemory();return}
+  if(t.id==="noteadd"){const v=$("noteq").value.trim();if(v){S.notes=await api().add_note(v);$("noteq").value="";renderNotes()}return}
+  if(t.dataset.note){S.notes=await api().toggle_note(t.dataset.note);renderNotes();return}
+  if(t.dataset.notedel){S.notes=await api().delete_note_id(t.dataset.notedel);renderNotes();return}
+  if(t.id==="plreload"){S.tools=await api().reload_plugins();renderTools();return}
+  if(t.id==="plopen"){api().open_plugins_folder();return}
   if(t.dataset.memdel){S.memory=await api().delete_memory(t.dataset.memdel);renderMemory();return}
   if(t.dataset.remdel){await api().delete_reminder_id(t.dataset.remdel);renderMemory();return}
   if(t.dataset.t){const c=S.shortcuts.find(x=>x.id===t.dataset.t);c.enabled=!c.enabled;await api().toggle_shortcut(c.id,c.enabled);renderShortcuts();return}
@@ -495,6 +548,12 @@ document.addEventListener("click",async e=>{
   if(t.dataset.wiz){showWiz(+t.dataset.wiz);return}
   if(t.dataset.ext){api().open_external("https://aistudio.google.com/api-keys");return}
   if(t.dataset.act==="opendata"){api().open_data_folder();return}
+  if(t.dataset.act==="gotools"){setView("tools");return}
+  if(t.dataset.act==="openplugins"){api().open_plugins_folder();return}
+  if(t.dataset.act==="reloadplugins"){S.tools=await api().reload_plugins();return}
+  if(t.dataset.act==="export"){const r=await api().export_backup();if(r.ok)alert("Yedek kaydedildi:\n"+r.path);return}
+  if(t.dataset.act==="import"){if(confirm("Yedekteki ayarlar, kısayollar, hafıza ve notlar mevcutların üzerine yazılsın mı?")){const r=await api().import_backup();if(r.ok){const d=await api().init();S={...S,shortcuts:d.shortcuts,cfg:d.config,tools:d.tools,memory:d.memory,notes:d.notes||[]};applyAccent();applySide();renderMode();renderSettings();alert("Geri yüklendi.")}else if(r.error)alert("Geri yüklenemedi: "+r.error)}return}
+  if(t.dataset.act==="probe"){t.textContent="...";const r=await api().test_live();S.lastTest=r;if(r.ok)S.cfg.live_model=r.model;renderSettings();return}
   if(t.dataset.act==="openlog"){api().open_log();return}
   if(t.dataset.act==="reset"){if(confirm("Ayarlar varsayılana dönsün mü?")){S.cfg=await api().reset_settings();S.tools=(await api().init()).tools;applySide();applyAccent();renderSettings();renderMode()}return}
   if(t.dataset.act==="testmodels"){
@@ -510,6 +569,7 @@ document.addEventListener("click",async e=>{
     const v=$("key").value.trim(); $("keyres").textContent="Kaydediliyor ve bağlanılıyor...";
     if(v){S.hasKey=await api().set_key(v,$("portable").checked);if(!S.hasKey){$("keyres").textContent="Anahtar geçersiz görünüyor. Yalnızca anahtarı yapıştır (tek satır, boşluksuz).";return}}
     const r=await api().test_live();
+    S.lastTest=r;
     if(r.ok){S.cfg.live_model=r.model;renderSettings();$("keyres").textContent="Bağlandı ✓ Model: "+r.model}
     else $("keyres").textContent="Hata: "+hintFor(r.error)+" ("+String(r.error||"").slice(0,300)+")";
     return}
@@ -530,6 +590,7 @@ document.addEventListener("change",async e=>{
   if(k==="language"||k==="voice"||k==="wake_lang"||k==="wake_sens")renderSettings();
 });
 document.addEventListener("input",async e=>{
+  if(e.target.id==="setq"){renderSettings();return}
   const k=e.target.dataset.r; if(!k||e.target.type!=="range")return;
   const v=+e.target.value; const lab=$("rv-"+k); if(lab)lab.textContent=v+(k==="idle_sec"?"sn":"%"); await setCfg(k,v);
 });
@@ -614,7 +675,7 @@ async function tick(){
 
 window.addEventListener("pywebviewready",async()=>{
   const d=await api().init();
-  S={...S,shortcuts:d.shortcuts,cfg:d.config,mics:d.mics,outs:d.outs,voices:d.voices,langs:d.langs,tools:d.tools,memory:d.memory,auto:d.autostart,hasKey:d.has_key,dataDir:d.data_dir};
+  S={...S,shortcuts:d.shortcuts,cfg:d.config,mics:d.mics,outs:d.outs,voices:d.voices,langs:d.langs,tools:d.tools,memory:d.memory,notes:d.notes||[],auto:d.autostart,hasKey:d.has_key,dataDir:d.data_dir};
   $("ver").textContent=d.version; $("n-sc").textContent=S.shortcuts.length; $("n-mem").textContent=S.memory.length;
   applySide(); applyAccent(); startClock(); renderMode(); setView("home"); requestAnimationFrame(loop); tick();
   if(!d.has_key&&!d.config.onboarded)showWiz(0);

@@ -21,6 +21,8 @@ import datetime
 import threading
 import secrets
 import shutil
+import struct
+import importlib.util
 import subprocess
 import http.server
 import io
@@ -30,7 +32,7 @@ from pathlib import Path
 
 import numpy as np
 
-VERSION = "2.3"
+VERSION = "2.4"
 SR = 16000
 OUT_SR = 24000
 
@@ -49,6 +51,7 @@ CONFIG_PATH = DATA / "config.json"
 SHORTCUTS_PATH = DATA / "shortcuts.json"
 MEMORY_PATH = DATA / "memory.json"
 REMINDERS_PATH = DATA / "reminders.json"
+NOTES_PATH = DATA / "notes.json"
 LOG_PATH = DATA / "hey-tank.log"
 OLD_COMMANDS_PATH = DATA / "commands.json"
 MODELS = BASE / "models"
@@ -86,7 +89,9 @@ DEFAULT_CONFIG = {
     "use_memory": True,
     "google_search": True,
     "advanced_settings": False,
-    "accent": "cyan",
+    "accent": "green",
+    "click_confirm": "risky",
+    "game_mode": False,
     "sidebar_collapsed": False,
     "close_to_tray": True,
     "hotkey_combo": "ctrl+alt+t",
@@ -989,6 +994,264 @@ def visible_windows(limit=12):
     return titles[:limit]
 
 
+
+class _MOUSEINPUT(ctypes.Structure):
+    _fields_ = [("dx", ctypes.c_long), ("dy", ctypes.c_long), ("mouseData", ctypes.c_ulong),
+                ("dwFlags", ctypes.c_ulong), ("time", ctypes.c_ulong), ("dwExtraInfo", ctypes.c_size_t)]
+
+
+class _KEYBDINPUT(ctypes.Structure):
+    _fields_ = [("wVk", ctypes.c_ushort), ("wScan", ctypes.c_ushort), ("dwFlags", ctypes.c_ulong),
+                ("time", ctypes.c_ulong), ("dwExtraInfo", ctypes.c_size_t)]
+
+
+class _INPUTUNION(ctypes.Union):
+    _fields_ = [("mi", _MOUSEINPUT), ("ki", _KEYBDINPUT)]
+
+
+class _INPUT(ctypes.Structure):
+    _fields_ = [("type", ctypes.c_ulong), ("u", _INPUTUNION)]
+
+
+def send_text(text):
+    u = ctypes.windll.user32
+    events = []
+    for ch in text:
+        if ch == "\n":
+            events += [(0x0D, 0, 0), (0x0D, 0, 2)]
+            continue
+        raw = ch.encode("utf-16-le")
+        for unit in struct.unpack("<%dH" % (len(raw) // 2), raw):
+            events += [(0, unit, 4), (0, unit, 6)]
+    for i in range(0, len(events), 120):
+        part = events[i:i + 120]
+        arr = (_INPUT * len(part))()
+        for j, (vk, scan, fl) in enumerate(part):
+            arr[j].type = 1
+            arr[j].u.ki = _KEYBDINPUT(vk, scan, fl, 0, 0)
+        u.SendInput(len(part), ctypes.byref(arr), ctypes.sizeof(_INPUT))
+        time.sleep(0.01)
+
+
+def mouse_click(x, y, button="left", double=False):
+    u = ctypes.windll.user32
+    u.SetCursorPos(int(x), int(y))
+    time.sleep(0.12)
+    down, up = {"left": (0x2, 0x4), "right": (0x8, 0x10), "middle": (0x20, 0x40)}[button]
+    for _ in range(2 if double else 1):
+        u.mouse_event(down, 0, 0, 0, 0)
+        time.sleep(0.04)
+        u.mouse_event(up, 0, 0, 0, 0)
+        time.sleep(0.06)
+
+
+def mouse_scroll(notches):
+    ctypes.windll.user32.mouse_event(0x800, 0, 0, ctypes.c_ulong(int(notches * 120) & 0xFFFFFFFF).value, 0)
+
+
+def locate_on_screen(core, description):
+    from PIL import ImageGrab
+    from google.genai import types
+    u = ctypes.windll.user32
+    try:
+        u.SetProcessDPIAware()
+    except Exception:
+        pass
+    img = ImageGrab.grab()
+    w, h = img.size
+    sw, sh = u.GetSystemMetrics(0), u.GetSystemMetrics(1)
+    small = img.copy()
+    small.thumbnail((1600, 1600))
+    buf = io.BytesIO()
+    small.convert("RGB").save(buf, "JPEG", quality=80)
+    client = make_client(core.get_key())
+    prompt = ("Bu ekran görüntüsünde şu öğeyi bul: " + description + ". Yalnızca JSON döndür: "
+              '{"found": true, "label": "öğenin üzerindeki yazı ya da adı", "box_2d": [ymin, xmin, ymax, xmax]} '
+              "box_2d değerleri 0 ile 1000 arasında normalleştirilmiş olsun. Öğe yoksa {\"found\": false} döndür.")
+    last = None
+    for m in vision_models(client)[:3]:
+        try:
+            r = client.models.generate_content(
+                model=m, contents=[types.Part.from_bytes(data=buf.getvalue(), mime_type="image/jpeg"), prompt],
+                config={"response_mime_type": "application/json"})
+            data = json.loads(r.text)
+            if isinstance(data, list):
+                data = data[0] if data else {}
+            if not data.get("found"):
+                return None
+            ymin, xmin, ymax, xmax = [float(v) for v in data["box_2d"]]
+            x = int((xmin + xmax) / 2000.0 * sw)
+            y = int((ymin + ymax) / 2000.0 * sh)
+            return {"x": max(0, min(sw - 1, x)), "y": max(0, min(sh - 1, y)), "label": str(data.get("label") or ""), "model": m}
+        except Exception as e:
+            last = e
+    raise RuntimeError(_short(last, 160))
+
+
+RISKY_CLICK = re.compile(r"\b(sil\w*|kald[ıi]r\w*|g[öo]nder\w*|[öo]de\w*|sat[ıi]n\s*al\w*|onayla\w*|kapat\w*|delete|remove|send|pay|buy|purchase|confirm|submit|uninstall|format)\b", re.I)
+
+
+def cursor_pos():
+    import ctypes.wintypes as wt
+    pt = wt.POINT()
+    ctypes.windll.user32.GetCursorPos(ctypes.byref(pt))
+    return pt.x, pt.y
+
+
+def t_screen_click(core, a):
+    target = (a.get("target") or "").strip()
+    button = a.get("button") if a.get("button") in ("left", "right", "middle") else "left"
+    if a.get("at_cursor"):
+        x, y = cursor_pos()
+        mouse_click(x, y, button, bool(a.get("double")))
+        core.log(f"Tıklandı: imleç konumu ({x},{y})")
+        return {"ok": True, "konum": [x, y], "message": "İmlecin olduğu yere tıkladım."}
+    if not target:
+        return {"ok": False, "error": "Hedef boş."}
+    loc = locate_on_screen(core, target)
+    if not loc:
+        return {"ok": False, "status": "no_results",
+                "message": f"Ekranda '{target}' bulunamadı. Kullanıcıya söyle ya da öğeyi başka şekilde tarif et."}
+    mode = core.cfg.get("click_confirm", "risky")
+    risky = bool(RISKY_CLICK.search(target + " " + loc["label"]))
+    if mode == "always" or (mode == "risky" and risky):
+        if not core.confirm("Ekranda tıkla", f"{loc['label'] or target}\nKonum: {loc['x']}, {loc['y']}"):
+            return {"ok": False, "error": "Kullanıcı onaylamadı."}
+    mouse_click(loc["x"], loc["y"], button, bool(a.get("double")))
+    core.log(f"Tıklandı: {loc['label'] or target} ({loc['x']},{loc['y']})")
+    return {"ok": True, "tiklanan": loc["label"] or target, "konum": [loc["x"], loc["y"]], "message": "Tıkladım."}
+
+
+def t_screen_type(core, a):
+    text = str(a.get("text") or "")
+    if not text:
+        return {"ok": False, "error": "Yazılacak metin boş."}
+    send_text(text[:2000])
+    if a.get("press_enter"):
+        press_combo([0x0D], slow=True)
+    core.log(f"Yazıldı: {len(text)} karakter")
+    return {"ok": True, "message": "Yazdım."}
+
+
+def t_screen_scroll(core, a):
+    try:
+        n = max(1, min(30, int(a.get("amount") or 5)))
+    except Exception:
+        n = 5
+    mouse_scroll(n if a.get("direction") == "up" else -n)
+    return {"ok": True, "message": "Kaydırdım."}
+
+
+def fullscreen_game():
+    import ctypes.wintypes as wt
+    u = ctypes.windll.user32
+    u.GetForegroundWindow.restype = ctypes.c_void_p
+    hwnd = u.GetForegroundWindow()
+    if not hwnd:
+        return False
+    rect = wt.RECT()
+    u.GetWindowRect.argtypes = [ctypes.c_void_p, ctypes.POINTER(wt.RECT)]
+    u.GetWindowRect(hwnd, ctypes.byref(rect))
+    sw, sh = u.GetSystemMetrics(0), u.GetSystemMetrics(1)
+    if not (rect.left <= 0 and rect.top <= 0 and rect.right >= sw and rect.bottom >= sh):
+        return False
+    cls = ctypes.create_unicode_buffer(64)
+    u.GetClassNameW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_int]
+    u.GetClassNameW(hwnd, cls, 64)
+    if cls.value in ("Progman", "WorkerW", "Shell_TrayWnd"):
+        return False
+    return foreground_info().get("program", "").lower() not in ("", "explorer.exe")
+
+
+def t_add_note(core, a):
+    ok = core.note_add(a.get("text"))
+    return {"ok": True, "message": "Yapılacaklara eklendi."} if ok else {"ok": False, "error": "Metin boş."}
+
+
+def t_list_notes(core, a):
+    show = bool(a.get("include_done"))
+    return {"ok": True, "notlar": [{"metin": n["text"], "tamamlandi": bool(n.get("done"))}
+                                   for n in core.notes if show or not n.get("done")]}
+
+
+def t_complete_note(core, a):
+    return {"ok": core.note_done(a.get("text") or "")}
+
+
+def t_delete_note(core, a):
+    return {"ok": core.note_delete(a.get("text") or "")}
+
+
+def t_create_shortcut(core, a):
+    name = (a.get("name") or "").strip()[:40]
+    targets = [str(t).strip() for t in (a.get("targets") or []) if str(t).strip()]
+    keys = (a.get("keys") or "").strip()
+    if not name or not (targets or keys):
+        return {"ok": False, "error": "Ad ve en az bir hedef ya da tuş kombinasyonu gerekli."}
+    if keys and not parse_keys(keys):
+        return {"ok": False, "error": "Tuş kombinasyonu geçersiz."}
+    item = {"name": name, "hint": (a.get("hint") or "").strip()[:80], "targets": targets,
+            "mode": "random" if a.get("mode") == "random" else "all", "args": "", "keys": keys,
+            "focus": (a.get("focus") or "").strip(), "enabled": True}
+    for x in core.shortcuts:
+        if norm(x["name"]) == norm(name):
+            x.update(item)
+            break
+    else:
+        item["id"] = uuid.uuid4().hex[:8]
+        core.shortcuts.append(item)
+    core.save_shortcuts()
+    return {"ok": True, "message": f"'{name}' kısayolu kaydedildi."}
+
+
+PLUGIN_NAMES = set()
+
+
+def unload_plugins():
+    for n in list(PLUGIN_NAMES):
+        TOOLS.pop(n, None)
+        TOOL_GROUPS.pop(n, None)
+    TOOL_DEFS[:] = [t for t in TOOL_DEFS if t["name"] not in PLUGIN_NAMES]
+    PLUGIN_NAMES.clear()
+
+
+def load_plugins(core):
+    unload_plugins()
+    folder = DATA / "plugins"
+    if not folder.is_dir():
+        return []
+    loaded = []
+    for f in sorted(folder.glob("*.py")):
+        if f.name.startswith("_"):
+            continue
+        try:
+            spec = importlib.util.spec_from_file_location("htk_plugin_" + f.stem, f)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            for t in getattr(mod, "TOOLS", []):
+                name = str(t["name"])
+                if not re.fullmatch(r"[a-z][a-z0-9_]{2,40}", name) or name in TOOLS:
+                    raise ValueError(f"geçersiz ya da çakışan araç adı: {name}")
+                if not callable(t["fn"]):
+                    raise ValueError(f"{name}: fn çağrılabilir değil")
+                item = dict(t)
+                item.setdefault("danger", False)
+                item.setdefault("params", {})
+                item.setdefault("req", [])
+                item.setdefault("label", name)
+                item.setdefault("desc", name)
+                TOOL_DEFS.append(item)
+                TOOLS[name] = item
+                TOOL_GROUPS[name] = "Eklentiler"
+                PLUGIN_NAMES.add(name)
+                loaded.append(name)
+        except Exception as e:
+            core.log(f"Eklenti hatası ({f.name}): {_short(e)}")
+    if loaded:
+        core.log("Eklentiler yüklendi: " + ", ".join(loaded))
+    return loaded
+
+
 def t_active_window(core, a):
     return {"ok": True, "aktif_pencere": foreground_info(), "acik_pencereler": visible_windows()}
 
@@ -1377,7 +1640,9 @@ TOOL_GROUPS = {"open_url": "Web & Uygulama", "web_search": "Web & Uygulama", "op
                "spotify_search": "Medya & Ses", "set_volume": "Medya & Ses", "set_app_volume": "Medya & Ses",
                "list_audio_apps": "Medya & Ses", "system_info": "Sistem & Bilgi",
                "get_weather": "Sistem & Bilgi", "analyze_screen": "Sistem & Bilgi", "watch_screen": "Sistem & Bilgi",
-               "get_active_window": "Sistem & Bilgi", "get_datetime": "Sistem & Bilgi",
+               "get_active_window": "Sistem & Bilgi", "screen_click": "Ekran Kontrolü", "screen_type": "Ekran Kontrolü",
+               "screen_scroll": "Ekran Kontrolü", "add_note": "Notlar", "list_notes": "Notlar", "complete_note": "Notlar",
+               "delete_note": "Notlar", "create_shortcut": "Web & Uygulama", "get_datetime": "Sistem & Bilgi",
                "lock_computer": "Sistem & Bilgi", "take_screenshot": "Sistem & Bilgi", "show_desktop": "Sistem & Bilgi",
                "save_memory": "Hafıza & Hatırlatıcı", "delete_memory": "Hafıza & Hatırlatıcı",
                "list_memory": "Hafıza & Hatırlatıcı", "add_reminder": "Hafıza & Hatırlatıcı",
@@ -1463,6 +1728,33 @@ TOOL_DEFS = [
          params={"enabled": _p("BOOLEAN", "true: izlemeyi aç, false: kapat")}, req=["enabled"]),
     dict(name="get_active_window", label="Aktif pencere", danger=False, fn=t_active_window,
          desc="Şu an açık olan pencereleri ve öndeki pencerenin başlığını/programını hızlıca verir (ekran görüntüsü almaz).", params={}, req=[]),
+    dict(name="screen_click", label="Ekranda tıkla", danger=False, fn=t_screen_click,
+         desc="Ekranda tarif edilen bir öğeyi bulup üzerine tıklar (düğme, bağlantı, simge, menü). Önce ekran görüntüsüne bakıp konumu bulur. Riskli öğelerde (sil, gönder, öde) kullanıcıdan onay ister.",
+         params={"target": _p("STRING", "Tıklanacak öğenin tarifi, örn. 'sağ üstteki kapat düğmesi' ya da 'Gönder yazan düğme'"),
+                 "button": _p("STRING", "Fare düğmesi", ["left", "right", "middle"]),
+                 "double": _p("BOOLEAN", "true: çift tıkla"),
+                 "at_cursor": _p("BOOLEAN", "true: kullanıcı 'şuraya/buraya tıkla' dediyse fare imlecinin şu an olduğu yere tıkla")}, req=[]),
+    dict(name="screen_type", label="Ekrana yaz", danger=False, fn=t_screen_type,
+         desc="Şu an seçili olan giriş alanına metin yazar. Gerekirse önce screen_click ile alana tıkla.",
+         params={"text": _p("STRING", "Yazılacak metin"), "press_enter": _p("BOOLEAN", "true: yazdıktan sonra Enter'a bas")}, req=["text"]),
+    dict(name="screen_scroll", label="Ekranı kaydır", danger=False, fn=t_screen_scroll,
+         desc="Fare imlecinin bulunduğu yeri yukarı ya da aşağı kaydırır.",
+         params={"direction": _p("STRING", "Yön", ["up", "down"]), "amount": _p("INTEGER", "Kaç adım (1-30)")}, req=["direction"]),
+    dict(name="add_note", label="Yapılacaklara ekle", danger=False, fn=t_add_note,
+         desc="Yapılacaklar listesine bir madde ekler (alışveriş, iş, not).", params={"text": _p("STRING", "Eklenecek madde")}, req=["text"]),
+    dict(name="list_notes", label="Yapılacakları listele", danger=False, fn=t_list_notes,
+         desc="Yapılacaklar listesini verir.", params={"include_done": _p("BOOLEAN", "true: tamamlananlar da gelsin")}, req=[]),
+    dict(name="complete_note", label="Yapılacağı tamamla", danger=False, fn=t_complete_note,
+         desc="Metninde verilen ifade geçen maddeyi tamamlandı olarak işaretler.", params={"text": _p("STRING", "Maddeyi tarif eden ifade")}, req=["text"]),
+    dict(name="delete_note", label="Yapılacağı sil", danger=False, fn=t_delete_note,
+         desc="Metninde verilen ifade geçen maddeyi listeden siler.", params={"text": _p("STRING", "Maddeyi tarif eden ifade")}, req=["text"]),
+    dict(name="create_shortcut", label="Kısayol oluştur", danger=False, fn=t_create_shortcut,
+         desc="Kullanıcı 'bunu kaydet' dediğinde yeni bir kısayol oluşturur: bir ad ve açılacak site/program/oyun listesi ya da tuş kombinasyonu.",
+         params={"name": _p("STRING", "Kısayolun adı"), "hint": _p("STRING", "Ne zaman kullanıldığı"),
+                 "targets": {"type": "ARRAY", "description": "Açılacak adresler, programlar ya da dosyalar", "items": {"type": "STRING"}},
+                 "mode": _p("STRING", "Birden fazla hedefte davranış", ["all", "random"]),
+                 "keys": _p("STRING", "İsteğe bağlı tuş kombinasyonu, örn. ctrl+shift+m"),
+                 "focus": _p("STRING", "İsteğe bağlı: önce öne getirilecek pencere başlığı")}, req=["name"]),
     dict(name="launch_game", label="Oyun başlat", danger=False, fn=t_launch_game,
          desc="Adıyla oyun başlatır: Steam ve Epic kütüphanelerini ve Başlat menüsünü tarar.",
          params={"name": _p("STRING", "Oyunun adı")}, req=["name"]),
@@ -1607,6 +1899,8 @@ def system_prompt(core, manual=False):
                     "gibi cümleleri yalnızca ilgili aracın sonucu 'ok' dönünce söyle. ")
     custom = (cfg.get("custom_instructions") or "").strip()
     custom = f"Kullanıcının ek talimatları: {custom[:1200]}. " if custom else ""
+    open_notes = [n["text"] for n in core.notes if not n.get("done")][:10]
+    notes = ("Açık yapılacaklar: " + "; ".join(open_notes) + ". ") if open_notes else ""
     return ("Sen Tank'sın: kullanıcının Windows bilgisayarını yöneten ve aynı zamanda onunla sohbet edebilen zeki, "
             "samimi, hafif esprili bir sesli asistansın. Kullanıcıya 'sen' diye hitap et. " + lang_rule +
             "Sohbet, soru, fikir ve açıklama isteklerinde normal bir arkadaş gibi doğal konuş; yeterince açıklayıcı ol "
@@ -1616,7 +1910,10 @@ def system_prompt(core, manual=False):
             "Bir araç sonuç vermez ya da hata dönerse aynı aracı parametreleri değiştirip tekrar tekrar deneme; durumu "
             "kullanıcıya söyle. Konuşmadan art arda ikiden fazla araç çağırma. "
             "Kullanıcı ekranını ya da o an ne yaptığını sorarsa analyze_screen aracını kullan; ekran izleme açıksa "
-            "(watch_screen) doğrudan gördüklerine göre cevap ver. "
+            "(watch_screen) doğrudan gördüklerine göre cevap ver. Kullanıcı ekranda bir yere tıklamanı, kaydırmanı ya da bir "
+            "alana yazmanı isterse screen_click, screen_scroll ve screen_type araçlarını kullan; gerekirse sonucu "
+            "analyze_screen ile doğrula. Kullanıcı bir iş ya da not eklemek isterse add_note çağır. Bir işi 'kaydet' "
+            "derse create_shortcut kullan. "
             + gate +
             "Asla 'yetkim yok' deme. Doğrudan aracın yoksa önce araçları birleştirmeyi dene: uygulama içi işlerde "
             "focus_window + press_keys ile uygulamanın bilinen klavye kısayolunu kullan (Discord mikrofon gibi işlerde "
@@ -1626,7 +1923,7 @@ def system_prompt(core, manual=False):
             + ("end_conversation aracını yalnızca kullanıcı açıkça vedalaşınca (hoşça kal, görüşürüz, bu kadar, kapat) çağır, "
                "önce kısa bir veda et. 'Tamam' ya da 'teşekkürler' sonrası sohbeti kapatma; kısa karşılık ver. "
                "Her cevabın sonunda 'başka bir isteğin var mı' diye sorma. " if mode != "continuous" else "")
-            + mem_rule + mem + custom +
+            + mem_rule + mem + custom + notes +
             f"Kayıtlı kısayollar: {sc}. Şu an: {now}.")
 
 
@@ -1716,6 +2013,10 @@ class Core:
             self.cfg["cfg_ver"] = 5
             save_json(CONFIG_PATH, self.cfg)
         self.shortcuts = load_shortcuts()
+        if self.cfg.get("accent") not in ("green", "white", "blue", "amber"):
+            self.cfg["accent"] = "green"
+        nraw = load_json(NOTES_PATH, [])
+        self.notes = [n for n in nraw if isinstance(n, dict) and n.get("text")] if isinstance(nraw, list) else []
         stored = self.raw_key() if self.cfg.get("api_key_enc") else None
         if stored is not None and not valid_key(stored):
             self.cfg["api_key_enc"] = ""
@@ -1750,6 +2051,7 @@ class Core:
         self.notify = None
         self.engine = Engine(self)
         self.live = Live(self)
+        load_plugins(self)
 
     def log(self, msg):
         line = f"[{datetime.datetime.now():%H:%M:%S}] {msg}"
@@ -1779,6 +2081,35 @@ class Core:
         del self.memory[:-200]
         save_json(MEMORY_PATH, {"items": self.memory})
         return True
+
+    def save_notes(self):
+        save_json(NOTES_PATH, self.notes)
+
+    def note_add(self, text):
+        text = (text or "").strip()[:200]
+        if not text:
+            return False
+        self.notes.append({"id": uuid.uuid4().hex[:6], "text": text, "done": False})
+        del self.notes[:-300]
+        self.save_notes()
+        return True
+
+    def note_done(self, query):
+        q, hit = norm(query or ""), False
+        for n in self.notes:
+            if q and q in norm(n["text"]) and not n.get("done"):
+                n["done"] = True
+                hit = True
+        if hit:
+            self.save_notes()
+        return hit
+
+    def note_delete(self, query):
+        q, before = norm(query or ""), len(self.notes)
+        self.notes = [n for n in self.notes if not (q and q in norm(n["text"]))]
+        if len(self.notes) != before:
+            self.save_notes()
+        return len(self.notes) != before
 
     def mem_delete(self, key):
         n, before = norm(key or ""), len(self.memory)
@@ -2083,6 +2414,7 @@ class Engine(threading.Thread):
         recent = deque(maxlen=8)
         ring = deque(maxlen=16)
         hits = 0
+        game_on, game_t = False, 0.0
         with sd.RawInputStream(samplerate=SR, blocksize=2000, device=cfg.get("mic_device"),
                                dtype="int16", channels=1, callback=cb):
             core.log("Mikrofon açıldı.")
@@ -2128,6 +2460,17 @@ class Engine(threading.Thread):
                     self.fail = 0 if core.live.last_ok else self.fail + 1
                     self.next_try = time.time() + (1.5 if core.live.last_ok else min(30, 2 ** min(self.fail, 5)))
                     last, last_data = None, time.time()
+                    continue
+                if mode == "wake" and cfg.get("game_mode") and time.time() - game_t > 2:
+                    game_t = time.time()
+                    try:
+                        game_on = fullscreen_game()
+                    except Exception:
+                        game_on = False
+                if mode == "wake" and cfg.get("game_mode") and game_on:
+                    if last != "game":
+                        core.set_state("pause", "Oyun modu: dinleme duraklatıldı")
+                        last = "game"
                     continue
                 listening = cfg.get("listening", True) and rec is not None
                 if not listening:
@@ -2645,9 +2988,9 @@ class Live:
 
 INT_KEYS = {"beep_volume", "idle_sec"}
 BOOL_KEYS = {"barge_in", "listening", "strict_wake", "hotkey", "feedback_sounds", "onboarded", "use_memory",
-             "sidebar_collapsed", "close_to_tray", "log_to_file", "advanced_settings"}
+             "sidebar_collapsed", "close_to_tray", "log_to_file", "advanced_settings", "game_mode"}
 STR_KEYS = {"live_model", "voice", "wake_lang", "wake_sens", "beep_sound", "wake_mode", "listen_mode", "language",
-            "custom_instructions", "hotkey_combo", "weather_location", "accent"}
+            "custom_instructions", "hotkey_combo", "weather_location", "accent", "click_confirm"}
 
 
 class Api:
@@ -2671,7 +3014,7 @@ class Api:
         except Exception:
             pass
         langs = [{"id": "auto", "name": "Otomatik algıla"}] + [{"id": k, "name": v[1]} for k, v in LANGS.items()]
-        return {"memory": self.get_memory(), "langs": langs, "data_dir": str(DATA),
+        return {"memory": self.get_memory(), "notes": self.get_notes(), "langs": langs, "data_dir": str(DATA),
                 "shortcuts": c.shortcuts, "config": self._public_cfg(), "mics": mics, "outs": outs,
                 "voices": VOICES, "tools": self._tools(), "autostart": get_autostart(),
                 "version": VERSION, "has_key": bool(c.get_key())}
@@ -2710,6 +3053,93 @@ class Api:
     def talk(self):
         self._core.talk()
         return True
+
+    def get_notes(self):
+        return [{"id": n["id"], "text": n["text"], "done": bool(n.get("done"))} for n in self._core.notes]
+
+    def add_note(self, text):
+        self._core.note_add(text)
+        return self.get_notes()
+
+    def toggle_note(self, nid):
+        for n in self._core.notes:
+            if n["id"] == nid:
+                n["done"] = not n.get("done")
+        self._core.save_notes()
+        return self.get_notes()
+
+    def delete_note_id(self, nid):
+        self._core.notes = [n for n in self._core.notes if n["id"] != nid]
+        self._core.save_notes()
+        return self.get_notes()
+
+    def reload_plugins(self):
+        load_plugins(self._core)
+        return self._tools()
+
+    def open_plugins_folder(self):
+        (DATA / "plugins").mkdir(parents=True, exist_ok=True)
+        os.startfile(str(DATA / "plugins"))
+        return True
+
+    def _save_path(self, name):
+        w = self._app.window
+        if w is not None:
+            import webview
+            try:
+                kind = webview.FileDialog.SAVE
+            except AttributeError:
+                kind = webview.SAVE_DIALOG
+            r = w.create_file_dialog(kind, save_filename=name)
+            return r if isinstance(r, str) else (r[0] if r else None)
+        import tkinter
+        from tkinter import filedialog
+        root = tkinter.Tk()
+        root.withdraw()
+        root.attributes("-topmost", True)
+        try:
+            return filedialog.asksaveasfilename(initialfile=name, defaultextension=".json") or None
+        finally:
+            root.destroy()
+
+    def export_backup(self):
+        c = self._core
+        data = {"surum": VERSION,
+                "ayarlar": {k: v for k, v in c.cfg.items() if k not in ("api_key_enc", "cfg_ver", "onboarded")},
+                "kisayollar": c.shortcuts, "hafiza": c.memory, "notlar": c.notes}
+        path = self._save_path("heytank-yedek.json")
+        if not path:
+            return {"ok": False}
+        save_json(Path(path), data)
+        return {"ok": True, "path": path}
+
+    def import_backup(self):
+        c = self._core
+        path = self.pick_file()
+        if not path:
+            return {"ok": False}
+        try:
+            data = json.loads(Path(path).read_text(encoding="utf-8"))
+            for k, v in (data.get("ayarlar") or {}).items():
+                if k in DEFAULT_CONFIG and k not in ("api_key_enc", "cfg_ver", "onboarded"):
+                    c.cfg[k] = v
+            if isinstance(data.get("kisayollar"), list):
+                c.shortcuts[:] = [x for x in data["kisayollar"] if isinstance(x, dict) and x.get("name")]
+                for x in c.shortcuts:
+                    x.setdefault("id", uuid.uuid4().hex[:8])
+                    x.setdefault("enabled", True)
+                c.save_shortcuts()
+            if isinstance(data.get("hafiza"), list):
+                c.memory = [m for m in data["hafiza"] if isinstance(m, dict) and m.get("key")]
+                save_json(MEMORY_PATH, {"items": c.memory})
+            if isinstance(data.get("notlar"), list):
+                c.notes = [n for n in data["notlar"] if isinstance(n, dict) and n.get("text")]
+                c.save_notes()
+            c.save_cfg()
+            c.engine.reopen.set()
+            return {"ok": True}
+        except Exception as e:
+            return {"ok": False, "error": _short(e, 160)}
 
     def set_watch(self, on):
         c = self._core
@@ -2950,7 +3380,9 @@ class Api:
                 return False
             if key == "language" and value != "auto" and value not in LANGS:
                 return False
-            if key == "accent" and value not in ("cyan", "green", "amber", "violet"):
+            if key == "accent" and value not in ("green", "white", "blue", "amber"):
+                return False
+            if key == "click_confirm" and value not in ("risky", "always", "never"):
                 return False
             if key == "hotkey_combo":
                 value = value.strip().lower()

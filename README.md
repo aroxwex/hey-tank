@@ -21,6 +21,9 @@ Sesinle Windows bilgisayarını yöneten Türkçe sesli asistan.
 | "Masaüstünde rapor adlı dosyayı bul" | Dosya ve klasör arar, açar |
 | "Ekranda ne yazıyor?" / "Şu an ne yapıyorum?" | Ekranına ve açık pencereye bakıp anlatır |
 | "Ekranımı izle" | Ekranını canlı görür, ne yaptığını takip eder (istediğinde kapanır) |
+| "Ekranda Gönder düğmesine tıkla" | Ekranı görüp tarif ettiğin yere tıklar, kaydırır ya da yazar |
+| "Yapılacaklara süt ekle" | Yapılacaklar listesine ekler |
+| "Bunu kaydet: çalışma modu" | Yeni bir kısayol oluşturur |
 | "Hava nasıl?" | Hava durumunu söyler |
 | "RAM ne kadar dolu?" | Sistem bilgisini söyler |
 | "20 dakika sonra bana su içmeyi hatırlat" | Hatırlatıcı kurar, zamanı gelince alarm çalıp sesli söyler |
@@ -63,6 +66,32 @@ Ayarlar **Basit** ve **Gelişmiş** olarak ikiye ayrılır. Basit ayarlar yeterl
 
 Bir şey çalışmıyorsa sol menüdeki **Sistem testi** sayfasını çalıştır. Mikrofon, hoparlör, internet ve model bağlantısını kontrol eder. Sonucu kopyalayıp bir sorun bildirirken ekleyebilirsin.
 
+## Ekran kontrolü
+
+Tank ekranına bakıp tarif ettiğin yere tıklayabilir ("sağ üstteki kapat düğmesine tıkla"), kaydırabilir ve seçili alana yazabilir. Riskli işlerde (sil, gönder, öde, kapat gibi) önce sana sorar. Bunu Ayarlar, Ekran ve kontrol bölümünden değiştirebilirsin: sadece riskli işlerde sor, her tıklamada sor ya da hiç sorma. İstemezsen Araçlar sayfasından ekran kontrolü araçlarını kapat.
+
+## Diğer özellikler
+
+- **Yapılacaklar:** Hafıza sayfasında. Tank'a söyleyerek de ekleyebilirsin.
+- **Oyun modu:** Tam ekran oyun açıkken "Hey Tank" dinlemesini duraklatır (Ayarlar, Dinleme).
+- **Yedekleme:** Ayarlar, Gelişmiş, Bakım bölümünden ayarlarını, kısayollarını, hafızanı ve notlarını tek dosyaya yedekle. API anahtarı yedeğe girmez.
+- **Vurgu rengi:** Yeşil, beyaz, mavi ya da sarı.
+
+## Eklenti yazma
+
+Tank'a kendi araçlarını ekleyebilirsin. `data/plugins` klasörüne bir `.py` dosyası koy (örnek: `docs/eklenti-ornegi.py`), Araçlar sayfasında **Eklentileri yenile** düğmesine bas.
+
+Dosyada `TOOLS` adlı bir liste olmalı. Her araç şu alanlara sahiptir:
+
+- `name`: küçük harf, rakam ve alt çizgi, en az 3 karakter
+- `label` ve `desc`: ekranda görünen ad ve Tank'a anlatılan açıklama
+- `params`: parametreler (`type` ve `description` ile)
+- `req`: zorunlu parametre adları
+- `fn`: `fn(core, args)` biçiminde, `{"ok": True/False, "message": "..."}` içeren bir sözlük döndüren fonksiyon
+- `danger`: `True` yaparsan araç her seferinde onay ister
+
+Eklentiler bilgisayarında tam yetkiyle çalışır. Sadece güvendiğin dosyaları koy.
+
 ## Sık sorunlar
 
 **Hey Tank yanlışlıkla uyanıyor:** Ayarlar, Gelişmiş, Dinleme bölümünden hassasiyeti "Sıkı" yap ya da "Dokun" modunu kullan.
@@ -94,7 +123,7 @@ Yeni sürümü indir, eski HeyTank klasörünün yerine çıkar ama `data` klas�
 Derleme GitHub Actions ile otomatik yapılır: **Actions** sekmesinden **Derleme** iş akışını çalıştır ya da `v*` biçiminde bir etiket gönder:
 
 ```
-git tag v2.3.0
+git tag v2.4.0
 git push --tags
 ```
 
@@ -112,6 +141,7 @@ Dosyalar:
 main.py              uygulamanın tamamı: motor, araçlar, arayüz köprüsü
 ui/index.html        arayüz
 icon_draw.py         logo çizimi
+docs/                eklenti örneği
 tools/               model indirme ve simge üretme
 assets/              logo dosyaları
 .github/workflows/   otomatik derleme
